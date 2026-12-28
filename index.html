@@ -1,0 +1,1539 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>ひっさんのもり</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="ひっさんのもり">
+<meta name="theme-color" content="#edf4ea">
+<meta name="claude:search" content="ひっさんのもり 試作版。足し算、引き算、掛け算、割り算の筆算を、位ごとの記入枠に指やペン、数字ボタンで書いて練習する児童向けゲーム。42の課題、5問ずつの出題、斜線、くり上がり用の小さい枠、3段階のヒントがある。">
+<meta name="claude:search" content="小学生が筆算を練習するゲーム。年・組・番号でログインし、探検マップの森を足し算、引き算、掛け算、割り算の順に進む。筆算の枠に数字を書き、ヒントを見ながら練習できる。児童ごとの成績と続きを記録する。">
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+:root { color-scheme: light; }
+html, body { margin: 0; height: 100%; }
+body { font-family: "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Meiryo", sans-serif; background: #edf4ea; color: #22332a;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+button { font: inherit; border: none; border-radius: 12px; cursor: pointer; background: #2f7d4f; color: #fff; padding: 12px 16px; font-size: 18px; touch-action: manipulation; }
+button:active { opacity: .75; }
+button.sub { background: #d9e6d8; color: #22332a; }
+.screen { display: none; }
+.screen.active { display: block; }
+#login, #score, #menu, #rooms, #finish, #setting { max-width: 860px; margin: 0 auto; padding: 16px; }
+h1 { text-align: center; font-size: 30px; margin: 6px 0 14px; }
+h2 { font-size: 22px; margin: 0 0 10px; }
+.card { background: #fff; border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+.rooms { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin: -5px; }
+.room { width: calc(33.333% - 10px); margin: 5px; background: #f3f7f1; color: #22332a; border: 2px solid #c4d6c3; text-align: left; padding: 10px 12px; min-height: 92px; position: relative; }
+.room .no { font-size: 14px; color: #55695b; }
+.room .nm { font-size: 17px; font-weight: bold; line-height: 1.35; }
+.room .ex { font-size: 15px; color: #55695b; }
+.room.clear { background: #fff3c9; border-color: #dba520; }
+.room .mk { position: absolute; right: 10px; top: 8px; font-size: 15px; color: #7a5600; font-weight: bold; }
+.tops { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin: 0 -7px 14px; }
+.top { width: calc(50% - 14px); margin: 7px; min-height: 200px; padding: 16px 8px; font-size: 38px; font-weight: bold; border-radius: 20px; }
+.top .sg { display: block; font-size: 72px; line-height: 1.1; }
+.top .pr { display: block; font-size: 18px; font-weight: normal; margin-top: 10px; }
+#topS { background: #2465a4; }
+#topM { background: #a34a1c; }
+#topD { background: #74479b; }
+rt { font-size: .5em; font-weight: normal; -webkit-user-select: none; user-select: none; }
+.row { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; -webkit-align-items: center; align-items: center; }
+.note { font-size: 15px; color: #55695b; margin: 8px 0 0; }
+label { display: block; font-size: 18px; margin: 14px 0 6px; }
+input[type=number] { font: inherit; font-size: 22px; padding: 8px; width: 120px; border: 2px solid #c4d6c3; border-radius: 10px; -webkit-user-select: auto; user-select: auto; }
+/* 探検マップ */
+#map { padding: 10px 12px; }
+#map .row { max-width: 1100px; margin: 0 auto; } #map h1 { font-size: 26px; } #map button.sub { padding: 8px 14px; font-size: 16px; }
+#map .note { text-align: center; margin: 4px 0; } #mapNote { font-size: 18px; color: #22332a; }
+#mapBox { position: relative; margin: 0 auto; }
+#mapBox svg { display: block; }
+.spot { position: absolute; background: none; border-radius: 16px; padding: 0; color: #22332a; }
+.spot .lb, .pin { display: inline-block; background: #fffaf0; border: 3px solid #8a5a2b; border-radius: 12px; padding: 2px 10px 4px; font-size: 18px; font-weight: bold; line-height: 1.35; white-space: nowrap; }
+.spot .lb { position: absolute; bottom: 0; left: 50%; -webkit-transform: translateX(-50%); transform: translateX(-50%); }
+.spot.lock .lb { background: #e9e4d6; color: #5d594c; border-color: #8f8a7a !important; }
+.spot small { display: block; font-size: 14px; font-weight: normal; }
+.pin { position: absolute; -webkit-transform: translateX(-50%); transform: translateX(-50%); font-size: 16px; }
+#scene { position: fixed; left: 0; top: 0; right: 0; bottom: 0; overflow: auto; }
+#sceneBg { position: fixed; left: 0; top: 0; }
+#sceneIn { position: relative; max-width: 560px; margin: 0 auto; padding: 14px 16px; text-align: center; }
+.fname { font-size: 24px; font-weight: bold; }
+.dots { min-height: 40px; margin: 6px 0; } .dots i { display: inline-block; width: 32px; height: 32px; line-height: 28px; margin: 2px; border-radius: 50%; border: 2px solid #8aa58c; background: rgba(255,255,255,.75); font-style: normal; font-size: 15px; }
+.dots i.ok { background: #ffd24d; border-color: #b98310; font-weight: bold; } .dots i.now { border: 4px solid #c4452f; line-height: 24px; font-weight: bold; }
+.pic { height: 34vh; } .mon { height: 100%; max-width: 100%; }
+.pic.meet .mon { -webkit-animation: bob 1.6s ease-in-out infinite; animation: bob 1.6s ease-in-out infinite; }
+.pic.win .mon { -webkit-transform: rotate(100deg); transform: rotate(100deg); opacity: .45; -webkit-animation: fall .7s ease-in; animation: fall .7s ease-in; }
+.pic.warp .mon { -webkit-animation: warp 1.1s ease-out; animation: warp 1.1s ease-out; }
+@-webkit-keyframes bob { 50% { -webkit-transform: translateY(-10px); } } @keyframes bob { 50% { transform: translateY(-10px); } }
+@-webkit-keyframes fall { 0% { -webkit-transform: none; opacity: 1; } } @keyframes fall { 0% { transform: none; opacity: 1; } }
+@-webkit-keyframes warp { 0% { -webkit-transform: rotate(-900deg) scale(.1); } } @keyframes warp { 0% { transform: rotate(-900deg) scale(.1); } }
+.talk { background: #fff; border-radius: 16px; padding: 12px; font-size: 20px; line-height: 1.7; margin-top: 10px; } .talk b { font-size: 24px; }
+#play.battle { background: #d5e8d0; } #play.train { background: #e2dbf5; }
+#pTitle .mon { height: 40px; width: 40px; vertical-align: middle; margin-right: 6px; }
+/* 筆算画面 */
+#play { position: fixed; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; }
+#bar { height: 56px; padding: 8px 12px; }
+#bar button { padding: 8px 14px; font-size: 16px; }
+#pTitle { font-size: 17px; font-weight: bold; }
+#pNo { font-size: 18px; }
+#msg { height: 116px; white-space: pre-line; line-height: 1.35; margin: 0 12px; padding: 0 12px; border-radius: 12px; font-size: 20px; text-align: center; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; }
+#msg.hint { background: #fff3c9; }
+#msg .em { display: inline-block; font-size: 1.12em; font-weight: bold; color: #8a2f00; background: #ffd27a; border-radius: 6px; padding: 0 10px; }
+#qbox { display: inline-block; min-width: 2.2em; margin: 1px 0; background: #fff; color: #1f5fa8; border: 2px solid #e07b00; border-radius: 6px; text-align: center; line-height: 1.25; }
+#msg .nt { font-size: .75em; white-space: nowrap; }
+#msg.ok { background: #cfeed9; font-weight: bold; }
+#msg.ng { background: #fbdcd6; }
+#area { position: absolute; background: #fff; border-radius: 16px; touch-action: none; overflow: hidden; }
+#board { position: absolute; }
+#ink { position: absolute; left: 0; top: 0; pointer-events: none; }
+.g { position: absolute; border-left: 2px dashed #d5e0d4; }
+.lab { position: absolute; text-align: center; font-size: 14px; color: #6d8172; }
+.ln { position: absolute; background: #22332a; height: 3px; }
+.c { position: absolute; text-align: center; border-radius: 8px; font-family: "Hiragino Maru Gothic ProN", "Arial Rounded MT Bold", Arial, sans-serif; }
+.c.box { border: 2px solid #7fa389; background: #fbfdfb; }
+.c.small { border-style: dashed; color: #1f5fa8; }
+.c.sel { border-color: #2465c4; box-shadow: 0 0 0 3px rgba(36,101,196,.3); }
+.c.given.sel { box-shadow: 0 0 0 3px rgba(36,101,196,.3); }
+.c.src { background: #ffe08a; }
+.c.bad { background: #fbdcd6; border-color: #c4452f; }
+.c.tgt { border-color: #e07b00; background: #fff1d6; -webkit-animation: pul 1s infinite; animation: pul 1s infinite; }
+@-webkit-keyframes pul { 50% { box-shadow: 0 0 0 7px rgba(224,123,0,.4); } }
+@keyframes pul { 50% { box-shadow: 0 0 0 7px rgba(224,123,0,.4); } }
+.c svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+#pad { position: absolute; }
+#pad button { position: absolute; padding: 0; font-size: 28px; background: #fff; color: #22332a; border: 2px solid #c4d6c3; }
+#pad button.fn { font-size: 17px; line-height: 1.3; background: #d9e6d8; }
+#pad button.hb { background: #ffd24d; border-color: #e0a800; font-weight: bold; }
+#pad button.go { font-size: 24px; background: #2f7d4f; color: #fff; border-color: #2f7d4f; }
+#pad button.go.tgt2 { box-shadow: 0 0 0 6px rgba(224,123,0,.5); }
+/* ログイン・成績 */
+#lock, #teach { max-width: 860px; margin: 0 auto; padding: 16px; }
+#lkIn, #pcIn { font: inherit; font-size: 22px; padding: 10px; width: 100%; border: 2px solid #c4d6c3; border-radius: 10px; background: #fff; color: #22332a; }
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+#tcTab { border-collapse: collapse; width: 100%; font-size: 16px; }
+#tcTab th { font-size: 13px; padding: 6px 4px; border-bottom: 2px solid #9db8a0; vertical-align: bottom; }
+#tcTab td { padding: 9px 4px; border-bottom: 1px solid #dfe8dd; text-align: center; white-space: nowrap; }
+#tcTab tr[data-u] { cursor: pointer; } #tcTab tr[data-u]:active { background: #eef5ec; }
+#tcTab .bar { display: block; width: 62px; height: 8px; margin: 4px auto 0; border-radius: 4px; background: #dfe5dc; overflow: hidden; } #tcTab .bar i { display: block; height: 8px; }
+#tcTab .no { font-weight: bold; font-size: 18px; color: #1f5fa8; text-decoration: underline; }
+#tcCls button { margin: 3px; padding: 8px 14px; } 
+#login label { display: block; font-size: 18px; font-weight: bold; margin: 6px 0 4px; }
+.pick { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; margin: 0 -3px 6px; border-radius: 10px; }
+.pick button { width: calc(16.666% - 6px); margin: 3px; padding: 0; height: 46px; font-size: 20px; background: #fff; color: #22332a; border: 2px solid #c4d6c3; }
+.pick.nums button { width: calc(10% - 6px); }
+.pick button.sel { background: #2f7d4f; color: #fff; border-color: #2f7d4f; }
+.pick.need { outline: 3px solid #c4452f; outline-offset: 2px; }
+.big.dim { background: #b9c9bb; color: #22332a; }
+#lgErr { min-height: 1.6em; margin: 6px 0 0; text-align: center; font-size: 18px; font-weight: bold; color: #a8321f; }
+#lgAsk { text-align: center; } #lgAsk p { font-size: 28px; font-weight: bold; margin: 8px 0; }
+#who { font-size: 18px; font-weight: bold; }
+.sums { display: -webkit-flex; display: flex; margin: 0 -5px 14px; } .sums div { -webkit-flex: 1; flex: 1; margin: 0 5px; background: #fff; border-radius: 14px; text-align: center; padding: 10px 4px; font-size: 15px; } .sums b { display: block; font-size: 28px; }
+.sr { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; border-top: 1px solid #dfe8dd; padding: 7px 0; font-size: 17px; }
+.sr .nm { -webkit-flex: 1; flex: 1; min-width: 0; } .sr .mk { width: 84px; text-align: center; font-weight: bold; color: #7a5600; font-size: 15px; } .sr .rs { width: 210px; text-align: right; font-size: 15px; }
+.sr.no { color: #6d7a70; }
+.big { width: 100%; padding: 16px; font-size: 22px; margin-top: 12px; }
+#fHead { font-size: 34px; }
+#fText { font-size: 22px; text-align: center; line-height: 1.7; }
+@media (max-width: 600px) { .pick.nums button { width: calc(14.285% - 6px); } .pick button { height: 42px; } .sr { font-size: 15px; } .sr .mk { width: 62px; font-size: 13px; } .sr .rs { width: 112px; font-size: 13px; } .sums div { font-size: 13px; } .sums b { font-size: 22px; } #who { font-size: 14px; } .room { width: calc(50% - 10px); } #map h1 { font-size: 18px; } #map button.sub { font-size: 13px; padding: 6px 8px; } #mapNote { font-size: 14px; } .spot .lb { font-size: 13px; padding: 1px 6px 3px; } .spot small { font-size: 11px; } .pin { font-size: 12px; } .talk { font-size: 17px; } .talk b { font-size: 19px; } .top { font-size: 27px; min-height: 160px; } #msg { font-size: 14px; padding: 0 4px; } #msg .em { font-size: 1em; padding: 0 4px; } #pTitle { font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) { .mon { -webkit-animation: none !important; animation: none !important; } .c.tgt { -webkit-animation: none; animation: none; box-shadow: 0 0 0 5px rgba(224,123,0,.4); } }
+</style>
+</head>
+<body>
+<div id="login" class="screen active">
+  <svg viewBox="0 0 860 150" style="display:block;width:100%;border-radius:16px;margin-bottom:14px" role="img" aria-label="ひっさんのもり"><rect width="860" height="150" fill="#bfe3ec"/><path d="M0 105Q215 60 430 98T860 88V150H0z" fill="#8cc58e"/><g fill="#2f7d4f"><path d="M60 35l42 72H18zM140 55l34 58H106zM720 42l40 68H680zM800 28l46 80H754z"/></g><g fill="#7a5a3a"><path d="M55 107h10v18H55zM136 113h8v14h-8zM716 110h8v16h-8zM795 108h10v18h-10z"/></g><text x="430" y="92" text-anchor="middle" font-size="58" font-weight="bold" fill="#1d4a30" stroke="#fff" stroke-width="10" paint-order="stroke">ひっさんのもり</text></svg>
+  <div id="lgForm">
+    <div class="card" id="lgQuick"><button class="big" id="bQuick" style="margin:0"></button><p class="note" style="margin:8px 0 0;text-align:center">ちがう 人は、下から えらんでね</p></div>
+    <div class="card">
+      <label>年</label><div class="pick" id="pkY"></div>
+      <label>組</label><div class="pick" id="pkC"></div>
+      <label>番号</label><div class="pick nums" id="pkN"></div>
+      <p id="lgErr"></p>
+      <button class="big dim" id="bLogin" style="margin-top:4px">ログイン</button>
+    </div>
+  </div>
+  <div class="card" id="lgAsk" style="display:none"><p id="lgWho"></p>
+    <button class="big" id="bYes">はい、はじめる</button><button class="big sub" id="bNo">えらびなおす</button></div>
+  <p class="note" id="lgNote" style="text-align:center"></p>
+  <p style="text-align:center;margin:4px 0"><button class="sub" id="bTeach" style="font-size:15px;padding:8px 16px">先生用</button></p>
+</div>
+<div id="lock" class="screen"><div class="card" style="margin-top:40px;text-align:center">
+  <h2>先生用の 暗証番号</h2>
+  <input type="password" id="lkIn" inputmode="numeric" autocomplete="off" aria-label="暗証番号" style="text-align:center">
+  <p id="lkErr" style="min-height:1.6em;color:#a8321f;font-weight:bold"></p>
+  <button class="big" id="bUnlock" style="margin-top:0">開く</button><button class="big sub" id="bLkBack">もどる</button></div></div>
+<div id="teach" class="screen">
+  <div class="row" style="margin-bottom:10px"><h2 style="font-size:26px;margin:0">達成の 一覧</h2><button class="sub" id="bTcBack">ログインへ もどる</button></div>
+  <div class="card" style="padding:12px"><div id="tcCls"></div></div>
+  <div class="card" style="padding:12px"><div class="scroll"><table id="tcTab"></table></div><p class="note" id="tcNo"></p></div>
+  <p class="note" id="tcNote"></p>
+  <div class="card"><h2>先生用の 暗証番号</h2><p class="note" id="pcNow"></p>
+    <input type="password" id="pcIn" inputmode="numeric" autocomplete="new-password" aria-label="暗証番号">
+    <button class="big sub" id="bPc">暗証番号を 決める</button></div>
+</div>
+<div id="score" class="screen">
+  <div class="row" style="margin-bottom:12px"><h2 id="scHead" style="font-size:26px;margin:0"></h2><button class="sub" id="bScBack">地図へ もどる</button></div>
+  <div id="scBody"></div>
+</div>
+<div id="map" class="screen">
+  <div class="row"><span><h1 style="margin:0;text-align:left">ひっさんのもり</h1><span id="who"></span></span><span style="text-align:right"><button class="sub" id="bScore">成績</button> <button class="sub" id="bOut">おわる</button> <button class="sub" id="bList">課題を えらんで 練習</button> <button class="sub" id="bSet">設定</button></span></div>
+  <p class="note" id="mapNote"></p>
+  <div id="mapBox"></div>
+  <p class="note" id="saveNote"></p>
+</div>
+<div id="scene" class="screen"><div id="sceneBg"></div><div id="sceneIn"></div></div>
+<div id="menu" class="screen">
+  <div class="row" style="margin-bottom:12px"><h2 style="font-size:28px;margin:0">課題を えらんで 練習</h2><button class="sub" id="bMap">地図へ もどる</button></div>
+  <div class="tops"><button class="top" id="topA"></button><button class="top" id="topS"></button><button class="top" id="topM"></button><button class="top" id="topD"></button></div>
+  <div class="row"><span class="note">どれからでも はじめられるよ</span></div>
+</div>
+<div id="rooms" class="screen">
+  <div class="row" style="margin-bottom:12px"><h2 id="rHead" style="font-size:28px;margin:0"></h2><button class="sub" id="bTop">もどる</button></div>
+  <div class="card"><div class="rooms" id="roomList"></div></div>
+</div>
+<div id="play" class="screen">
+  <div id="bar" class="row"><span id="pTitle"></span><span id="pNo"></span><button class="sub" id="bQuit">やめる</button></div>
+  <div id="msg"></div>
+  <div id="area"><div id="board"></div><canvas id="ink"></canvas></div>
+  <div id="pad"></div>
+</div>
+<div id="finish" class="screen"><div class="card" style="margin-top:40px">
+  <h1 id="fHead"></h1><div id="fText"></div>
+  <button class="big" id="bAgain">もういちど</button><button class="big sub" id="bBack">課題を えらぶ</button>
+</div></div>
+<div id="setting" class="screen"><div class="card"><h2>設定</h2>
+  <label for="sQ">1回の問題数(1~20)</label><input type="number" id="sQ" min="1" max="20">
+  <label for="sH">手が止まってからヒントが出るまでの秒数(5~120)</label><input type="number" id="sH" min="5" max="120">
+  <label for="sM">同じ枠で何回まちがえたらヒントを出すか(1~5)</label><input type="number" id="sM" min="1" max="5">
+  <label for="sC">組の数(1~10)</label><input type="number" id="sC" min="1" max="10">
+  <label for="sN">番号の いちばん大きい数(1~50)</label><input type="number" id="sN" min="1" max="50">
+  <button class="big" id="bSave">保存</button>
+</div></div>
+<script>
+(function () {
+"use strict";
+var NET = {"a": [0.00963599, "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"], "b": [0.00339861, "x9oCIg4/CsNLJPvtHRsUFFDi5wNfOPISBBXeG/rnUvMA4SY/6LkOUz8HEiibAiU/MQdR3OFPR2MQA0LqJP5K/B7jf7NLXdoq+j4A7d4NMAj6//bLKMwiw/rkINUnFfkXCi5k/lflGyzqKPAWyi5INV8pWA7bE1QpI+LD7SLdCAI="], "c": [0.0109418, "Eg4r3BPF/v/oBQ7/69+2IiYG9gHBDP8X78376xggGQn8vP3VGAfzJzj6/Q/i09AXAAYJ8/fy9gkLzRUc9Af9CO/4GhELtt4pMijXCPgbwZMV9uvMGzQNF8TgBQfSFBrW2v8QGc1D5tpY7M4D178p/OvQE+Ui+N74Kh0O4cYCG/kYoDEt9/T64BfbGfkT5xn8CtPqDQz9wfAZDQQb7PX/ERPiDAP+EBHsDQcDLPfxFCTVD/AA/Qf9DOvuB+sQ/gnXDBGs/QQSERQO6PgC+xLu7hgH+AET8RELFe4FBMbw/QoRFBT4B7wOw+b89wEHFAUTE/0yIvPgFCPVjP35GBMN3c0JARaZ0eMbLhzRzC4GC+n1+AL4CLT8KP4LH+3XG8kSCOrZBLQV+Sk0FQrD9OX+/QTv9e8XAgYAFxgDE+oXC5oBFKAR3C40/Qr5zd2dCwU18P0THRfV7AwBBwcWBweyAw/bAw3n1Sj2FjU35sffCvHl9gIn7RjjBSLWzgT+/zvX6coZFDas6PEICfX09vUTBgrwCwD0FwjnB/wP098PHAfWFwEQ3hT4KdkOJRHooe8X/RjFId7t8BbpLhIKyxPCGegVFRza9RTxFdMACMo36889C8854/PdIP/VGiMM8CnQBx0X8zPzA+C4+B7fGCgFFe/36ssl1sMTxTkm4Ar5GhnkA+sS8xT47OgPsCEJ/hMKAwTu8BblE/v7EgIArBO32CAkzybgHQDl9vr/9BDbAvAN3QUTCPEZCgfo+AcA/AcJtRsAHCXvE+0r+wwqqA75RO7pDMojDg66vgMmB+8U++kE1PXpFwXFnNgAJQ8QFC/j1NMW/hbRAAAAAAAAAAAAAOUG8C3zFAyxCQweICQY2szwCv78GeD2AecO+ckN7RAh1AYP9R0k1bMV5QHO+hgP3C3SAdwV7ATl7gQODqwj1j4KQoTQnyAD3g8nArbjERcHFRMMBwkDDQgC2Or++PI2/BgegRyewgwXFQ7qHw4T0sbr5S0YGCXhB0Mc1LA2FC4e2u0A3sUAAAYA4+kB+ef+DPH6uAkXBsUQCRcT88IQ/BoWLeDyEf8H8+wZH/wKrST6Ivf3uuJQ1OUyEyLz5dj19c683j8Z7hEXFSLysO1VHrzyAMkzARPXGtEMxgoN8PUY/R+sE8gY/wYVBvDsjRvyKKgO5RwTCQT2BgwgGgKrAgQDE+gWGfr8AOfhwhUQJ/AxAZ487s4G+AgDEDXFIdTrM/IEDvbpDxIM8AAQEg71AQ4i/xD/0+wN8/b+E+kP8Qz+CrvKFiIFDBDiD+f18QT6AAX9DwLy/g3pBA4L5BcJEB0gDgsd2QDFGwoW4BjhGCbRuhjvF/kAFfn9FhXLxScJ5iKx7Sj2A/0Q6wzSEB6kFvYAKcE5GMwbENn29L8M9x38Bc7wJQUPG9znxAc4FbfiHdsl+54B/RQotQYaEt8esOIPEAoOCv73Dg7MEe/JHxTc7vf95w8P1uc54RkOEcLsBvChJuYZ+iXm1cQF2jUPuOnAM+Wn8P276hk34wYSCwXa2gP+CxPpEfwAAAAAAAAAAAAAqse2GioHpvP+ISEICRfEFgrlG/Ic5CQXivz/9/IgBeDwAp5BLiDj8ugdCw3XLicw1rfSJgC2ItHhKcT/txUz9Ai2AQwMGQbPHDKqHMdGBfn8DRsSud/14vwZ/uL56ZI77hoL/eoSL/4Gr5kJ4xs="], "d": [0.0021569, "KJLWvt3AUL5/Og=="]};
+function $(id) { return document.getElementById(id); }
+// ===== ふりがな =====
+// [漢字(正規表現), ふりがな]。上から順に当てる
+var KANA = [["番号","ばんごう"],["成績","せいせき"],["端末","たんまつ"],["年","ねん"],["組","くみ"],["番","ばん"],["人","ひと"],["自動","じどう"],["先生用","せんせいよう"],["先生","せんせい"],["暗証","あんしょう"],["一覧","いちらん"],["達成","たっせい"],["決","き"],["開","ひら"],["日","ひ"],["続","つづ"],["世界","せかい"],["行(?=を)","ぎょう"],["表示","ひょうじ"],["最新","さいしん"],["文字以上","もじいじょう"],["地図","ちず"],["練習","れんしゅう"],["探検","たんけん"],["一度","いちど"],["森","もり"],["敵","てき"],["現","あらわ"],["倒","たお"],["城","しろ"],["先","さき"],["目","め"],["行","い"],["問題","もんだい"],["数字","すうじ"],["斜線","しゃせん"],["点線","てんせん"],["計算","けいさん"],["課題","かだい"],["設定","せってい"],["試作版","しさくばん"],["記録","きろく"],["画面","がめん"],["最初","さいしょ"],["秒数","びょうすう"],["保存","ほぞん"],["何回","なんかい"],["何十","なんじゅう"],["掛(?=\\d)","かけ"],["割(?=\\d)","わり"],["掛","か"],["割","わ"],["切","き"],["商","しょう"],["直","なお"],["大","おお"],
+ ["上(?=が)","あ"],["上","うえ"],["下(?=が)","さ"],["下","した"],["消(?=え)","き"],["消","け"],["数(?=が ちがう|\\()","すう"],["終","お"],["何個","なんこ"],["個","こ"],["次","つぎ"],["数","かず"],["何","なに"],["一","いち"],["十","じゅう"],["百","ひゃく"],["千","せん"],["万","まん"],["位","くらい"],["中(?=に)","なか"],["中","ちゅう"],["回","かい"],["問","もん"],["算","ざん"],
+ ["足","た"],["引","ひ"],["答","こた"],["枠","わく"],["書","か"],["考","かんが"],["右","みぎ"],["左","ひだり"],["小","ちい"],["色","いろ"],["見","み"],["光","ひか"],["借","か"],["貸","か"],["残","のこ"],["減","へ"],["前","まえ"],["元","もと"],["赤","あか"],["読","よ"],["王","おう"],["手","て"],["止","と"],["出","で"],["同","おな"],["使","つか"],["忘","わす"],["空","あ"],["入","はい"]];
+var KRE = new RegExp(KANA.map(function (k) { return "(" + k[0] + ")"; }).join("|"), "g");
+function R(t) {
+  return String(t).replace(/足(?=\d)/g, "\u0001").replace(/引(?=\d)/g, "\u0002").replace(KRE, function (m) {
+    for (var i = 1; i <= KANA.length; i++) if (arguments[i] !== undefined) return "<ruby>" + m + "<rt>" + KANA[i - 1][1] + "</rt></ruby>";
+  }).replace(/\u0001/g, "<ruby>足<rt>たし</rt></ruby>").replace(/\u0002/g, "<ruby>引<rt>ひき</rt></ruby>").replace(/\n/g, "<br>");
+}
+// もともと画面に書いてある文字にも付ける
+(function walk(n) {
+  Array.prototype.slice.call(n.childNodes).forEach(function (c) {
+    if (c.nodeType === 1 && !/^(SCRIPT|svg|INPUT|RUBY)$/i.test(c.nodeName)) walk(c);
+    else if (c.nodeType === 3 && /[\u4e00-\u9fff]/.test(c.nodeValue)) { var e = document.createElement("span"); e.innerHTML = R(c.nodeValue); n.replaceChild(e, c); }
+  });
+})(document.body);
+
+var set = { q: 5, sec: 20, miss: 2, cls: 3, no: 35 };
+var cleared = {}; // 課題番号 → 1:クリア 2:ヒントなしクリア
+
+// ===== 課題 =====
+function dg(n, i) { return Math.floor(n / Math.pow(10, i)) % 10; }
+function addC(a, b) { var c = 0, o = [], i; for (i = 0; i < 4; i++) { c = dg(a, i) + dg(b, i) + c > 9 ? 1 : 0; o.push(c); } return o; }
+function subB(a, b) { var c = 0, o = [], i; for (i = 0; i < 4; i++) { c = dg(a, i) - dg(b, i) - c < 0 ? 1 : 0; o.push(c); } return o; }
+function sum(a) { return a[0] + a[1] + a[2] + a[3]; }
+function chain(a, b) { var c = addC(a, b); return (c[0] && dg(a, 1) + dg(b, 1) === 9) || (c[1] && dg(a, 2) + dg(b, 2) === 9); }
+function rnd(lo, hi) { return lo + Math.floor(Math.random() * (hi - lo + 1)); }
+function nd(k) { return rnd(Math.pow(10, k - 1), Math.pow(10, k) - 1); }
+function T(id, op, name, ex, gen, ok) { return { id: id, op: op, name: name, ex: ex, gen: gen, ok: ok }; }
+function g2(x, y) { return function () { return [nd(x), nd(y)]; }; }
+var TASKS = [
+ T("足1", "+", "くり上がりなし", "23+45", g2(2,2), function (a,b,c) { return !sum(c); }),
+ T("足2", "+", "一の位が くり上がる", "37+25", g2(2,2), function (a,b,c) { return c[0] && !c[1]; }),
+ T("足3", "+", "十の位が くり上がる", "64+73", g2(2,2), function (a,b,c) { return !c[0] && c[1]; }),
+ T("足4", "+", "一の位も十の位も くり上がる", "68+57", g2(2,2), function (a,b,c) { return c[0] && c[1]; }),
+ T("足5", "+", "けた数が ちがう", "47+8", function () { return Math.random() < 0.5 ? [nd(2), nd(1)] : [nd(1), nd(2)]; }, function (a,b,c) { return c[0]; }),
+ T("足6", "+", "3けた くり上がり1回", "325+148", g2(3,3), function (a,b,c) { return sum(c) === 1 && a + b < 1000; }),
+ T("足7", "+", "3けた くり上がり2回から", "478+356", g2(3,3), function (a,b,c) { return sum(c) >= 2 && !chain(a,b); }),
+ T("足8", "+", "つぎつぎ くり上がる", "356+247", g2(3,3), function (a,b) { return chain(a,b); }),
+ T("足9", "+", "4けたの足し算", "3658+2764", g2(4,4), function (a,b,c) { return sum(c) && a + b < 10000; }),
+ T("引1", "-", "くり下がりなし", "68-25", g2(2,2), function (a,b,c) { return !sum(c) && dg(a,1) > dg(b,1); }),
+ T("引2", "-", "2けた−1けた くり下がる", "15-9", function () { return [Math.random() < 0.5 ? rnd(10,18) : nd(2), nd(1)]; }, function (a,b,c) { return c[0]; }),
+ T("引3", "-", "一の位で くり下がる", "52-27", g2(2,2), function (a,b,c) { return c[0] && a - b >= 10; }),
+ T("引4", "-", "答えが1けたに なる", "43-38", g2(2,2), function (a,b,c) { return c[0] && a - b < 10; }),
+ T("引5", "-", "百の位から くり下がる", "128-54", g2(3,2), function (a,b,c) { return !c[0] && c[1]; }),
+ T("引6", "-", "くり下がり2回", "132-57", g2(3,2), function (a,b,c) { return c[0] && c[1] && dg(a,1); }),
+ T("引7", "-", "3けた くり下がり1回", "456-128", g2(3,3), function (a,b,c) { return sum(c) === 1; }),
+ T("引8", "-", "十の位が0", "304-157", g2(3,3), function (a,b,c) { return !dg(a,1) && c[0]; }),
+ T("引9", "-", "100や1000から引く", "1000-364", function () { return Math.random() < 0.4 ? [100, rnd(11,99)] : [1000, rnd(11,999)]; }, function (a,b) { return b % 10; }),
+ T("引10", "-", "4けたの引き算", "5234-2678", g2(4,4), function (a,b,c) { return sum(c) >= 2; }),
+ T("掛1", "*", "2けた×1けた くり上がりなし", "23×3", g2(2,1), function (a,b) { return b > 1 && nz(a) && !cs(a,b); }),
+ T("掛2", "*", "一の位で くり上がる", "16×4", g2(2,1), function (a,b) { return nz(a) && mc(a,b)[0] && a * b < 100; }),
+ T("掛3", "*", "答えが 3けたに なる", "47×6", g2(2,1), function (a,b) { return nz(a) && mc(a,b)[0] && a * b > 99; }),
+ T("掛4", "*", "3けた×1けた", "386×7", g2(3,1), function (a,b) { return nz(a) && cs(a,b) >= 2; }),
+ T("掛5", "*", "とちゅうに 0がある", "307×4", g2(3,1), function (a,b) { return b > 1 && !dg(a,1) && dg(a,0); }),
+ T("掛6", "*", "2けた×2けた くり上がりなし", "21×13", g2(2,2), function (a,b) { return nz(a) && nz(b) && !cs(a,dg(b,0)) && !cs(a,dg(b,1)); }),
+ T("掛7", "*", "2けた×2けた くり上がりあり", "47×36", g2(2,2), function (a,b) { return nz(a) && nz(b) && mc(a,dg(b,0))[0] && mc(a,dg(b,1))[0]; }),
+ T("掛8", "*", "何十を かける", "34×20", g2(2,2), function (a,b) { return nz(a) && b > 10 && !dg(b,0); }),
+ T("掛9", "*", "3けた×2けた", "248×37", g2(3,2), function (a,b) { return nz(a) && nz(b); }),
+ T("掛10", "*", "3けた×3けた まん中が0", "326×204", g2(3,3), function (a,b) { return nz(a) && !dg(b,1) && dg(b,0); }),
+ T("割1", "/", "どの位も 割り切れる", "84÷2", g2(2,1), function (a,b,q,r) { return b > 1 && !r && q > 9 && q % 10 && dg(a,1) % b === 0; }),
+ T("割2", "/", "十の位で あまりが出る", "72÷3", g2(2,1), function (a,b,q,r) { return q > 9 && dg(a,1) % b && !r; }),
+ T("割3", "/", "さいごに あまりが出る", "83÷6", g2(2,1), function (a,b,q,r) { return q > 9 && dg(a,1) % b && r && q % 10; }),
+ T("割4", "/", "商の 一の位が0", "62÷3", g2(2,1), function (a,b,q,r) { return q > 9 && q % 10 === 0 && r; }),
+ T("割5", "/", "3けた÷1けた", "745÷3", g2(3,1), function (a,b,q) { return b > 1 && q > 99 && nz(q); }),
+ T("割6", "/", "商に 0が入る", "618÷3", g2(3,1), function (a,b,q) { return b > 1 && q > 99 && !nz(q); }),
+ T("割7", "/", "百の位に 商が たたない", "258÷6", g2(3,1), function (a,b,q) { return q > 9 && q < 100 && q % 10; }),
+ T("割8", "/", "2けた÷2けた", "96÷32", g2(2,2), function (a,b,q) { return b % 10 && q > 1 && kari(a,b) === q; }),
+ T("割9", "/", "商を 小さく なおす", "84÷28", g2(2,2), function (a,b,q) { return b % 10 && q > 1 && kari(a,b) > q; }),
+ T("割10", "/", "3けた÷2けた 商が1けた", "170÷34", g2(3,2), function (a,b,q) { return b % 10 && q < 10; }),
+ T("割11", "/", "3けた÷2けた 商が2けた", "736÷32", g2(3,2), function (a,b,q) { return b % 10 && q > 9 && q % 10; }),
+ T("割12", "/", "2けたで割る 商の 一の位が0", "645÷32", g2(3,2), function (a,b,q) { return b % 10 && q > 9 && q % 10 === 0; }),
+ T("割13", "/", "4けた÷2けた", "7344÷34", g2(4,2), function (a,b,q) { return b % 10 && q > 99 && nz(q); })
+];
+function nz(n) { return String(n).indexOf("0") < 0; }
+function mc(a, d) { var c = 0; return String(a).split("").reverse().map(function (x) { c = Math.floor((x * d + c) / 10); return c; }); } // 掛け算のくり上がり
+function cs(a, d) { return mc(a, d).filter(function (x) { return x; }).length; }
+function kari(a, b) { return Math.min(9, Math.floor(Math.floor(a / 10) / Math.floor(b / 10))); } // 仮の商
+function make(t) {
+  for (var i = 0; i < 20000; i++) {
+    var p = t.gen(), a = p[0], b = p[1];
+    if (t.op === "-" && a <= b) continue;
+    if (t.op === "/" ? t.ok(a, b, Math.floor(a / b), a % b) : t.ok(a, b, t.op === "+" ? addC(a, b) : subB(a, b))) return p;
+  }
+  throw new Error("問題を作れません: " + t.id);
+}
+function makeSet(t, n) {
+  var out = [], seen = {}, i = 0;
+  while (out.length < n && i++ < 3000) { var p = make(t), k = p.join(); if (seen[k] && i < 2000) continue; seen[k] = 1; out.push(p); }
+  return out;
+}
+
+// ===== 手書き数字の読み取り(端末の中だけで計算) =====
+var W = null;
+function decode(o) { var s = atob(o[1]), a = new Float32Array(s.length), i, v; for (i = 0; i < s.length; i++) { v = s.charCodeAt(i); a[i] = (v > 127 ? v - 256 : v) * o[0]; } return a; }
+function readDigit(strokes) {
+  if (!W) W = { a: decode(NET.a), b: decode(NET.b), c: decode(NET.c), d: decode(NET.d) };
+  var N = 20, w = 1.2, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, i, j, k, p;
+  strokes.forEach(function (s) { s.forEach(function (p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }); });
+  var sc = (18 - 2 * w) / Math.max(x1 - x0, y1 - y0, 1e-6), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, d2 = [], X = new Float32Array(400);
+  for (i = 0; i < 400; i++) d2.push(1e9);
+  strokes.forEach(function (s) {
+    for (k = 0; k < Math.max(1, s.length - 1); k++) {
+      var a = s[k], b = s[k + 1] || a, ax = (a[0]-cx)*sc+9.5, ay = (a[1]-cy)*sc+9.5, dx = (b[0]-a[0])*sc, dy = (b[1]-a[1])*sc, L = dx*dx+dy*dy;
+      for (i = 0; i < 400; i++) { var px = i % N - ax, py = Math.floor(i / N) - ay, t = L ? Math.max(0, Math.min(1, (px*dx+py*dy)/L)) : 0; px -= t*dx; py -= t*dy; d2[i] = Math.min(d2[i], px*px+py*py); }
+    }
+  });
+  for (i = 0; i < 400; i++) X[i] = Math.max(0, Math.min(1, w + 0.5 - Math.sqrt(d2[i])));
+  var H = W.b.length, h = [], o = [], v, m = -1e9, z = 0, best = 0;
+  for (j = 0; j < H; j++) { v = W.b[j]; for (i = 0; i < 400; i++) if (X[i]) v += X[i] * W.a[i * H + j]; h.push(v > 0 ? v : 0); }
+  for (j = 0; j < 10; j++) { v = W.d[j]; for (i = 0; i < H; i++) v += h[i] * W.c[i * 10 + j]; o.push(v); if (v > m) { m = v; best = j; } }
+  for (j = 0; j < 10; j++) z += Math.exp(o[j] - m);
+  return { d: best, p: 1 / z };
+}
+// 2けた用:横にはなれた線のまとまりごとに分ける
+function groups(strokes) {
+  var g = strokes.map(function (s) { var xs = s.map(function (p) { return p[0]; }); return { l: Math.min.apply(null, xs), r: Math.max.apply(null, xs), s: [s] }; });
+  g.sort(function (a, b) { return a.l - b.l; });
+  var o = [];
+  g.forEach(function (e) { var q = o[o.length - 1]; if (q && e.l <= q.r + geo.C * 0.04) { q.r = Math.max(q.r, e.r); q.s = q.s.concat(e.s); } else o.push(e); });
+  return o.map(function (e) { return e.s; });
+}
+
+// ===== 画面 =====
+function show(id) { ["login", "lock", "teach", "score", "map", "scene", "menu", "rooms", "play", "finish", "setting"].forEach(function (s) { $(s).className = "screen" + (s === id ? " active" : ""); }); window.scrollTo(0, 0); }
+function menu() {
+  [["topA", "+", "たしざん", "+"], ["topS", "-", "ひきざん", "−"], ["topM", "*", "かけざん", "×"], ["topD", "/", "わりざん", "÷"]].forEach(function (m) {
+    var l = TASKS.filter(function (t) { return t.op === m[1]; }), c = l.filter(function (t) { return cleared[t.id]; }).length;
+    $(m[0]).innerHTML = '<span class="sg">' + m[3] + '</span>' + m[2] + '<span class="pr">' + R(l.length + 'の課題中') + ' ' + c + ' クリア</span>';
+    $(m[0]).onclick = function () { rooms(m[1]); };
+  });
+  show("menu");
+}
+function rooms(op) {
+  $("roomList").innerHTML = ""; $("rHead").textContent = { "+": "たしざん", "-": "ひきざん", "*": "かけざん", "/": "わりざん" }[op];
+  TASKS.forEach(function (t) {
+    if (t.op !== op) return;
+    var b = document.createElement("button"), m = cleared[t.id];
+    b.className = "room" + (m ? " clear" : "");
+    b.innerHTML = '<div class="no">' + R(t.id) + '</div><div class="nm">' + R(t.name) + '</div><div class="ex">' + t.ex.replace("-", "−") + '</div>' + (m ? '<div class="mk">' + (m === 2 ? "👑 クリア" : "クリア") + '</div>' : "");
+    b.onclick = function () { start(t); };
+    $("roomList").appendChild(b);
+  });
+  show("rooms");
+}
+var G = null; // いまの挑戦
+var P = null; // いまの問題
+var PLACE = ["一", "十", "百", "千", "万"];
+function start(t, mode) {
+  G = { t: t, mode: mode || "", list: makeSet(t, mode === "battle" ? 1 : set.q), i: 0, good: 0, hints: 0, skip: 0, seen: 0 };
+  show("play"); $("play").className += " " + G.mode; $("pTitle").innerHTML = (battle() ? monster(trip[here.op].at, t.op) : "") + R(t.id + " " + t.name);
+  next();
+}
+function next() {
+  G.h0 = G.hints;
+  var p = G.list[G.i], op = G.t.op, a = p[0], b = p[1], la = String(a).length, lb = String(b).length;
+  var n = op === "+" ? Math.max(la, lb) + 1 : la;
+  P = { a: a, b: b, op: op, la: la, lb: lb, n: n, ans: op === "+" ? a + b : a - b, v: {}, x: {}, sel: "r0", first: "r0", tried: false, busy: false, lv: 0, tgt: null, undo: [], asked: {}, told: {}, pause: -1, q: "", last: Date.now(), miss: {}, bad: {}, tr: {} };
+  $("pNo").innerHTML = R(battle() ? "敵 " + (trip[here.op].at + 1) + " / " + here.list.length : (G.mode ? "しゅぎょう " : "") + (G.i + 1) + " / " + G.list.length + "問");
+  if (op === "*" || op === "/") { P.M = model(a, b, op); P.sel = P.first = P.M.first; }
+  say((P.M ? P.M.start : "右の 一の位から 計算しよう") + (battle() ? "\nヒントなしで 1回で とけたら、敵を 倒せるよ" : ""), ""); layout();
+}
+// 3行のヒントのうち、いま することの行だけを強調する
+// 「そうだね、…だね。」は「どうする?」の画面で言ったので、くり返さない
+function noYes(l) { l = l.replace(/そうだね、\S*?だよ?ね。|そうだね、|だいたい \d+だね。/, ""); return /^【.+】$/.test(l) ? "" : l; }
+function sayStep(t) { $("msg").innerHTML = "<div>" + t.text.split("\n").map(function (l, i) { return i === t.em ? '<span class="em">' + R(l) + '</span>' : R(noYes(l)); }).filter(function (l) { return l; }).join("<br>") + "</div>"; $("msg").className = "hint"; }
+// 足し算の合計をたずねる:ヒントの欄の□に、数字ボタンで入れる
+function asking() { return !!(P && P.lv === 3 && P.tgt && P.tgt.ask); }
+function sayAsk(again) {
+  var l = P.tgt.text.split("\n");
+  $("msg").innerHTML = "<div>" + (again ? R("おしい! もういちど 考えてみよう") : R(noYes(l[0]) || (/^【.+?】/.exec(l[0]) || [""])[0])) + (noYes(l[0]) || /^【/.test(l[0]) || again ? "<br>" : "") + '<span class="em">' + R(l[1]) + ' <span id="qbox">' + (P.q || "&nbsp;") + "</span></span> <span class=\"nt\">" + R(P.tgt.nt || "←ここに " + P.tgt.ex + "の こたえを 書いてね") + "</span>" + (l[2] ? "<br>" + R(l[2]) : "") + "</div>";
+  $("msg").className = "hint";
+}
+var ASK_WAIT = 900; // ミリ秒
+function qkey(k) {
+  if (k === "けす" || k === "戻す") { P.q = P.q.slice(0, -1); sayAsk(); return; }
+  var al = [].concat(P.tgt.ask).map(String), mx = Math.max.apply(null, al.map(function (z) { return z.length; }));
+  if (k !== "こたえる") P.q = (P.q.length >= mx ? "" : P.q) + k;
+  if (k !== "こたえる" && P.q.length < mx && al.indexOf(P.q) < 0) { sayAsk(); return; }
+  // 書いた数を見せてから、一瞬おいて次へ進む
+  var me = P, said = P.q, ok = al.indexOf(P.q) >= 0, col = P.tgt.col, gi = P.tgt.gi, stage = P.tgt.stage; sayAsk(); P.wait = true;
+  setTimeout(function () {
+    me.wait = false; me.q = ""; if (ok) { if (me.M) { me.asked[gi] = stage + 1; } else me.asked[col] = 1; }
+    if (P !== me || !asking()) return;
+    touchd();
+    if (!ok) { sayAsk(true); return; }
+    P.tgt = target();
+    // 「そうだね」のあとは、すぐ教えずに「どうする?」と聞いて、自分で書くのを待つ
+    var yesLine = P.tgt.pz && !P.tgt.ask ? P.tgt.pz.replace("#", said) : (/^(?:【.+?】)?(そうだね、.*?だよ?ね。)/.exec(P.tgt.text) || [])[1];
+    if (yesLine) { P.pause = P.M ? P.tgt.gi : col; P.lv = 0; P.tgt = null; P.sel = null; say(yesLine + "\nどうする?", "hint"); draw(); return; }
+    if (P.tgt.ask) { P.sel = "q"; sayAsk(); draw(); return; } // つづけて くり上がりを足す
+    P.sel = P.tgt.at || P.tgt.id; sayStep(P.tgt); draw();
+  }, ASK_WAIT);
+}
+function say(t, c) { $("msg").innerHTML = "<div>" + R(t) + "</div>"; $("msg").className = c || ""; }
+
+// 枠の名前: a0=上の数の一の位, b0=下の数, h0=小さい枠, k0=小さい枠の上の枠(小さい枠を消したとき), r0=答え
+var geo = {};
+function layout() {
+  if (!P) return;
+  var vw = window.innerWidth, vh = window.innerHeight, wide = vw > vh && vw >= 700, pw = wide ? 300 : vw - 24, ph = wide ? 0 : Math.min(290, vh * 0.36);
+  var aw = wide ? vw - pw - 36 : vw - 24, ah = wide ? vh - 192 : vh - 204 - ph;
+  var A = $("area").style; A.left = "12px"; A.top = "180px"; A.width = aw + "px"; A.height = ah + "px";
+  if (P.M) layoutM(aw, ah); else layoutAS(aw, ah);
+  var B = $("board").style; geo.bx = Math.max(4, Math.floor((aw - geo.w - (P.M ? 0 : Math.floor(geo.C * 0.8) * 0.4)) / 2)); geo.by = Math.max(2, Math.floor((ah - geo.hh) / 2));
+  B.left = geo.bx + "px"; B.top = geo.by + "px"; B.width = geo.w + "px"; B.height = geo.hh + "px";
+  var ink = $("ink"), r = window.devicePixelRatio || 1; ink.width = aw * r; ink.height = ah * r; ink.style.width = aw + "px"; ink.style.height = ah + "px"; ink.getContext("2d").setTransform(r, 0, 0, r, 0, 0);
+  pad(wide, vw, vh, pw, ph); draw();
+}
+// 足し算と引き算の枠
+// 点線の枠の大きさ。たし・ひき・かけ・わりで そろえ、画面の高さだけで決める
+function dotSize(ah) { var h = Math.max(14, Math.min(40, Math.floor(ah * 0.065))); return { h: h, w: Math.round(h * 1.7) }; }
+function layoutAS(aw, ah) {
+  var sub = P.op === "-", D = dotSize(ah), S = D.h, units = 0.04 + 1.8 + 1.05 + 0.25;
+  var C = Math.floor(Math.min(104, (aw - 16) / (P.n + 0.8), (ah - 36 - S * (sub ? 2 : 1)) / units)), y = 27, top;
+  geo = {}; var i, x, ox = Math.floor(C * 0.8);
+  function put(id, xx, yy, w, h) { geo[id] = { x: xx, y: yy, w: w, h: h }; }
+  top = y;
+  for (i = 0; i < P.n; i++) {
+    x = ox + (P.n - 1 - i) * C;
+    y = top;
+    if (sub) { put("k" + i, x + (C - D.w) / 2, y, D.w, S - 3); y += S; put("h" + i, x + (C - D.w) / 2, y, D.w, S - 3); y += S; }
+    else { if (i > 0) put("h" + i, x + (C - D.w) / 2, y, D.w, S - 3); y += S; }
+    if (i < P.la) put("a" + i, x + 4, y, C - 8, C * 0.88); y += C * 0.9;
+    if (i < P.lb) put("b" + i, x + 4, y, C - 8, C * 0.88); y += C * 0.9;
+    put("r" + i, x + 4, y + 12, C - 8, C);
+  }
+  geo.line = y + 3; geo.sign = y - C * 0.9; geo.C = C; geo.w = ox + P.n * C; geo.hh = y + 16 + C; geo.top = top;
+}
+var LABEL = { "スキップ": "この問題を\nスキップ", "けす": "数字を\n消す", "斜線を消す": "斜線を\n消す", "戻す": "ひとつ\nもどす", "やり直す": "最初に\nもどす" };
+function pad(wide, vw, vh, pw, ph) {
+  var box = $("pad"), keys, cols, rows; box.innerHTML = "";
+  if (wide) { keys = [["1",0,0],["2",1,0],["3",2,0],["4",0,1],["5",1,1],["6",2,1],["7",0,2],["8",1,2],["9",2,2],["戻す",0,3],["0",1,3],["斜線",2,3],["やり直す",0,4],["けす",1,4],["斜線を消す",2,4],["スキップ",0,5],["こたえは?",1,5],["ヒント",2,5],["こたえる",0,6,3]]; cols = 3; rows = 7; ph = Math.min(vh - 192, 540); }
+  else { keys = [["1",0,0],["2",1,0],["3",2,0],["4",3,0],["5",4,0],["6",0,1],["7",1,1],["8",2,1],["9",3,1],["0",4,1],["けす",0,2],["戻す",1,2],["ヒント",2,2],["斜線",3,2],["スキップ",0,3],["やり直す",1,3],["こたえは?",2,3],["斜線を消す",3,3],["こたえる",4,2,1,2]]; cols = 5; rows = 4; }
+  box.style.width = pw + "px"; box.style.height = ph + "px"; box.style.left = (vw - pw - 12) + "px"; box.style.top = (wide ? 180 : vh - ph - 12) + "px";
+  var kw = pw / cols, kh = ph / rows;
+  keys.forEach(function (k) {
+    var b = document.createElement("button"); b.innerHTML = R(LABEL[k[0]] || k[0]); b.className = k[0] === "こたえる" ? "go" : k[0].length > 1 ? "fn" : "";
+    if (k[0] === "こたえる") b.id = "go";
+    if (vw < 600 && b.className === "fn") b.style.fontSize = "12px";
+    if (vw < 600 && b.className === "go") b.style.fontSize = "13px";
+    if (k[0] === "スキップ") b.style.fontSize = vw < 600 ? "11px" : "14px";
+    if (k[0] === "ヒント") b.className += " hb";
+    b.style.left = k[1] * kw + 4 + "px"; b.style.top = k[2] * kh + 4 + "px"; b.style.width = kw * (k[3] || 1) - 8 + "px"; b.style.height = kh * (k[4] || 1) - 8 + "px";
+    b.onclick = function () { key(k[0]); }; box.appendChild(b);
+  });
+}
+// 小さい枠の上の枠:下の小さい枠を使ったあとに、もう1つ書けるように出す
+function kOn(n) { return !!(P.x["h" + n] || P.v["k" + n] || (P.op === "-" && n > 0 && n < P.la - 1 && P.v["h" + n])); }
+function isSmall(id) { return P.M ? P.M.cells[id].t === "s" : id.charAt(0) !== "r"; }
+// 2けた書いてよい小さい枠
+function two(id) { return isSmall(id) && (P.op === "-" || lendBox(id)); }
+function lendBox(id) { return !!P.M && P.M.div && id.charAt(0) === "s"; }
+function given(id) { if (P.M) return !!P.M.cells[id] && P.M.cells[id].t === "g"; return id.charAt(0) === "a" || id.charAt(0) === "b"; }
+function draw() {
+  if (P.sel === "q" && !asking()) P.sel = P.first;
+  if (P.M) { $("board").innerHTML = drawM(); goBtn(); return; }
+  var h = "", i, C = geo.C, id;
+  for (i = 0; i <= P.n; i++) h += '<div class="g" style="left:' + (geo.w - i * C - 1) + 'px;top:' + geo.top + 'px;height:' + (geo.hh - geo.top) + 'px"></div>';
+  for (i = 0; i < P.n; i++) h += '<div class="lab" style="left:' + (geo.w - (i + 1) * C) + 'px;top:' + (geo.top - 26) + 'px;width:' + C + 'px">' + R(PLACE[i] + 'の位') + '</div>';
+  h += '<div class="ln" style="left:0;top:' + geo.line + 'px;width:' + geo.w + 'px"></div>';
+  h += '<div class="c" style="left:0;top:' + geo.sign + 'px;width:' + C * 0.8 + 'px;font-size:' + C * 0.6 + 'px;line-height:' + C * 0.88 + 'px">' + (P.op === "+" ? "+" : "−") + '</div>';
+  for (id in geo) {
+    if (!/^[abhkr]\d$/.test(id)) continue;
+    var t = id.charAt(0), n = Number(id.charAt(1)), v = given(id) ? String(dg(t === "a" ? P.a : P.b, n)) : P.v[id] || "";
+    if (t === "k" && !kOn(n)) continue;
+    h += cellHtml(id, v, given(id), t === "h" || t === "k");
+  }
+  $("board").innerHTML = h; goBtn();
+}
+function cellHtml(id, v, gv, sm) {
+  var g = geo[id], q = P.lv > 0 && P.tgt && !P.tgt.pre2 && !asking(), src = P.tgt && (P.lv > 1 || P.tgt.pre2) ? P.tgt.pre2 || P.tgt.src : [];
+  if (ink.cell === id) v = "";
+  var cls = "c" + (gv ? " given" : " box") + (sm ? " small" : "") + (P.sel === id ? " sel" : "") + (P.bad[id] ? " bad" : "") + (q && (P.lv === 3 && P.tgt.at || P.tgt.id) === id || P.warn === id ? " tgt" : "") + (src.indexOf(id) >= 0 ? " src" : "");
+  return '<div class="' + cls + '" data-id="' + id + '" style="left:' + g.x + 'px;top:' + g.y + 'px;width:' + g.w + 'px;height:' + g.h + 'px;line-height:' + (g.h - (gv ? 0 : 4)) + 'px;font-size:' + g.h * (sm ? 0.86 : 0.72) + 'px">' + v +
+    (P.x[id] ? '<svg viewBox="0 0 10 10" preserveAspectRatio="none"><line x1="1.4" y1="0.8" x2="8.6" y2="9.2" stroke="#c4452f" stroke-width="0.7" stroke-linecap="round"/></svg>' : "") + '</div>';
+}
+function goBtn() {
+  if (!$("go")) return;
+  $("go").textContent = P.shown ? "つぎへ" : "こたえる";
+  $("go").className = "go" + (P.lv > 0 && P.tgt && P.tgt.id === "go" ? " tgt2" : "");
+}
+
+// ===== 入力 =====
+function touchd() { P.last = Date.now(); }
+function key(k) {
+  if (P && P.shown) { if (k === "こたえる") advance(); return; }
+  if (!P || P.busy || P.wait) return;
+  var sure = P.sure === k; P.sure = null;
+  if (k === "戻す" && ink.cell) { clearTimeout(ink.timer); ink.cell = null; ink.s = []; paint(); touchd(); draw(); return; }
+  flush(); touchd();
+  if (P.sel === "q" && asking() && (/^[0-9]$/.test(k) || (P.q && /^(けす|戻す|こたえる)$/.test(k)))) return qkey(k);
+  if (k === "戻す") return undo();
+  if (k === "やり直す") return redo();
+  if (k === "スキップ" || k === "こたえは?") return give(k, sure);
+  if (k === "こたえる") return answer();
+  if (k === "ヒント") { if (!strict()) return hint(true); if (P.warn || newLent() || (P.M && P.due && forgot(P.due))) { hint(false); return; } return give(k, sure); }
+  var s = P.sel;
+  // 空いている小さい枠をえらんでいるときの「斜線」は、その下の数字を消す
+  // 消し忘れの指摘が出ているときの「斜線」は、使った数を まとめて消す
+  if (k === "斜線" && P.M && P.warn === s && s && P.M.used.some(function (u) { return u.c === s; })) {
+    var rr = P.M.used.filter(function (u) { return u.c === s; })[0].r; keep(s); P.warn = null;
+    P.M.used.forEach(function (u) { if (u.r === rr && P.v[u.c]) P.x[u.c] = 1; });
+    P.sel = followM(s, ""); if (P.sel === s) P.sel = rr; say("いいね。つぎも 考えてみよう", ""); if (P.cont) resume(); draw(); return;
+  }
+  if (k === "斜線" && P.M && s && !P.v[s] && P.M.cells[s] && P.M.cells[s].un) { strike(P.M.cells[s].un); return; }
+  if (k === "斜線" && !P.M && s && !P.v[s] && /^[hk]/.test(s)) { var un = (s.charAt(0) === "k" && P.v["h" + s.charAt(1)] ? "h" : "a") + s.charAt(1); if (geo[un] && !P.x[un]) { strike(un); return; } }
+  if (k === "斜線") { if (s && (given(s) || P.v[s])) strike(s); else say("消したい数字を おしてから「斜線」を おしてね", ""); return; }
+  if (k === "斜線を消す") return unstrike(s);
+  if (s && P.warn === s && lent().some(function (u) { return u.c === s; })) { s = target().id; if (s === "go" || s === P.warn) return; } // 消さずに数字をおしたら、つぎの枠に入れる
+  if (!s || given(s)) { say("書きたい枠を おしてね", ""); return; }
+  if (k === "けす") { setV(s, ""); return; }
+  if (P.warn === s || (P.M && P.M.used.some(function (u) { return u.c === s && forgot(u.r); }))) s = followM(s, ""); // 使い終わった数や 指摘のあとに数字をおしたら、つぎの枠に入れる
+  if (P.M && P.M.used.some(function (u) { return u.c === s && forgot(u.r); })) return;
+  // 割り算:位が終わった枠で つぎの数字をおしたら、おろす枠に入れる(0は そのまま書ける)
+  if (P.M && P.M.div) { var td = target(); if (td.re && P.v[s]) s = td.id; else if (td.stay && (P.v[s] ? td.stay === s || P.M.prev[td.id] === s : td.stay === s && k !== "0")) s = td.id; }
+  if (P.tgt && P.tgt.to && P.lv === 1 && s === P.sel) s = P.tgt.to; // 「何も書かずに」の間に数字をおしたら、商をたてる枠に入れる
+  var old = P.v[s] || "";
+  setV(s, two(s) && old === "1" ? old + k : k, true);
+}
+function copy(o) { var c = {}, k; for (k in o) c[k] = o[k]; return c; }
+function keep(id) { P.undo.push({ v: copy(P.v), x: copy(P.x), bad: copy(P.bad), sel: id, tr: P.tr }); }
+// 状態が変わって つぎにすることが変わったら、出ているヒントを片づける
+function settle(msg) { if (!P.lv) return; var t = target(); if (!P.tgt || t.id !== P.tgt.id || t.text !== P.tgt.text) { P.lv = 0; P.tgt = null; say(msg, ""); } }
+function undo() {
+  var u = P.undo.pop(); if (!u) { say("これより前には もどれないよ", ""); return; }
+  P.warn = P.due = null; P.cont = 0; P.pause = -1; P.v = u.v; P.x = u.x; P.bad = u.bad; if (P.tr !== u.tr) { P.tr = u.tr; remodel(-1); } P.sel = u.sel; P.lv = 0; P.tgt = null; say("ひとつ もどしたよ", ""); draw();
+}
+function redo() {
+  P.asked = {}; P.told = {};
+  if (!Object.keys(P.v).length && !Object.keys(P.x).length) { say("まだ 何も書いていないよ", ""); return; }
+  P.warn = P.due = null; P.cont = 0; P.pause = -1; keep(P.sel); P.v = {}; P.x = {}; P.bad = {}; P.miss = {}; if (P.M && P.M.div) { P.tr = {}; remodel(-1); } P.sel = P.first; P.lv = 0; P.tgt = null; say("最初に もどしたよ。もういちど 書いてみよう", ""); draw();
+}
+// 赤い枠のうち、計算の順でいちばん先のもの
+function firstBad() {
+  var l = Object.keys(P.bad).filter(function (z) { return P.bad[z]; }), q = P.M ? P.M.seq : null;
+  function o(z) { if (!q) return Number(z.slice(1)); var i = q.indexOf(z); return i < 0 ? 999 : i; }
+  return l.sort(function (a, b) { return o(a) - o(b); })[0];
+}
+function setV(id, v, typed) {
+  var red = P.bad[id] && v !== "", me = P; putV(id, v, typed);
+  // 赤い枠を書き直したら、残っている つぎの赤い枠へ
+  if (red && P === me && !P.bad[id] && !P.warn && !P.lv && !P.busy && firstBad()) { P.sel = firstBad(); draw(); }
+}
+function putV(id, v, typed) {
+  var era, le; if (P.warn) say("つぎも 考えてみよう", ""); P.warn = null; P.cont = 0;
+  if ((P.v[id] || "") === v) { P.sel = id; draw(); return; }
+  // 前に書いたときの消し忘れ。いま書いている枠のことや、2けたの とちゅうの「1」のときは まだ言わない
+  le = v === "" || (typed && v === "1" && two(id)) ? null : newLent();
+  keep(id);
+  var was = P.v[id], rt;
+  P.v[id] = v; delete P.bad[id]; if (!v) { delete P.x[id]; }
+  if (P.M && P.M.div && id.charAt(0) === "q" && P.M.tries[id.slice(1)] && (rt = retry(id.slice(1), was)) && satC(id)) {
+    P.sel = followM(id, v); touchd(); say("商を " + v + "に したね。" + rt + "の 計算は 消したよ。\n" + P.b + "×" + v + "で やり直そう", ""); draw(); return;
+  }
+  P.sel = id; touchd();
+  if (P.M && v === "0" && P.lv === 1 && P.tgt && P.tgt.stay === id && target().id === P.tgt.id) { hint(false); return; }
+  if (P.M) {
+    if (v !== "" && !isSmall(id) && !satC(id)) { P.miss[id] = (P.miss[id] || 0) + 1; if (P.miss[id] >= set.miss && !strict()) { P.due = null; hint(false, true); return; } }
+    if (P.lv === 3 && P.tgt && P.tgt.gi >= 0 && P.tgt.id === id) {
+      var tm = target(), g0 = P.tgt.gi;
+      if ((P.tgt.em !== undefined || P.tgt.all) && tm.gi === g0) { P.tgt = tm; P.sel = tm.id; sayStep(tm); draw(); return; } // 同じ計算の つぎの行へ
+      if (tm.gi === g0 + 1 && P.M.steps[g0].cont) P.cont = 1;
+    }
+    // 商の0を ヒントで書いたら、つづけて「ないね。これで…終わり。次は?」を出す
+    if (v === "0" && P.lv === 3 && P.tgt && P.tgt.id === id && satC(id) && targetM().stay === id) { hint(false); return; }
+    if (P.pause >= 0 && v !== "") { // 「どうする?」のあとに 自分で書いたとき
+      var tp = target(); if (tp.gi === P.pause) { if (tp.id !== id && P.M.steps[tp.gi].w.some(function (w) { return w.id === id; })) P.sel = tp.id; draw(); return; }
+      P.pause = -1; say("いいね。つぎも 考えてみよう", "");
+    }
+    settle("いいね。つぎも 考えてみよう");
+    if (v !== "") P.sel = followM(id, v, typed);
+    // 消し忘れは、書いた直後には言わない。つぎの操作(別の数を書く・ヒント・こたえる)か、しばらくたってから言う
+    if (v !== "") {
+      era = P.due && P.due !== id && id.charAt(0) !== "u" ? forgot(P.due) : null;
+      if (era) warnEra(era); else if (le && stillLent(le, id)) { warnLent(le); draw(); return; }
+      if (forgot(id)) { P.due = id; if (!era) P.sel = forgot(id); }
+      else if (!era && P.cont) resume(); // 上は、すぐ斜線を引けるように 点線の枠へ移る
+    }
+    draw(); return;
+  }
+  if (id.charAt(0) === "r" && v !== "") {
+    var n = Number(id.charAt(1)), ok = v === want(n);
+    if (!ok) { P.miss[id] = (P.miss[id] || 0) + 1; if (P.miss[id] >= set.miss && !strict()) { hint(false, true); return; } }
+  }
+  if (P.pause >= 0 && v !== "") { var ta = target(); if (ta.em === undefined || Number(ta.id.charAt(1)) !== P.pause) { P.pause = -1; say("いいね。つぎも 考えてみよう", ""); } }
+  var st = P.lv === 3 && P.tgt && P.tgt.at === id ? P.tgt : null;
+  if (st) { // くり上がりのヒントが出ている間:1を書いたら、答えの枠と3行目へ進む
+    var t2 = target(); if (t2.id === st.id && t2.em === 2) { P.tgt = t2; P.sel = t2.id; sayStep(t2); }
+    draw(); return;
+  }
+  settle("いいね。つぎも 考えてみよう");
+  if (v !== "") P.sel = P.op === "+" ? follow(id) : followSub(id, v, typed);
+  if (le && stillLent(le, id)) warnLent(le);
+  draw();
+}
+// 足し算:書いたあと、つぎに書く枠へ自動で移る(下の位が空いていれば下の位、なければ上の位)
+function follow(id) {
+  var n = Number(id.charAt(1)), top = String(P.ans).length; // くり上がりで けたが増えるときは、いちばん左の枠へも移る
+  if (n > 0 && !P.v["r" + (n - 1)]) return "r" + (n - 1);
+  if (id.charAt(0) === "h") return P.v["r" + n] ? id : "r" + n;
+  return n + 1 < top && !P.v["r" + (n + 1)] ? "r" + (n + 1) : id;
+}
+// 引き算:小さい枠に数を書いたら、10をかりた下の位へ。答えを書いたら、足し算と同じ順に移る
+function followSub(id, v, typed) {
+  var n = Number(id.charAt(1)), t = id.charAt(0), low = n - 1;
+  if (t === "r") return n > 0 && !P.v["r" + low] ? "r" + low : n + 1 < P.la && !P.v["r" + (n + 1)] ? "r" + (n + 1) : id;
+  if (typed && v === "1") return id; // 「1」のあとに 10 や 15 の2けた目が続くかもしれない
+  if (n === 0) return P.v.r0 ? id : "r0";
+  if (P.v["r" + low]) return P.v["r" + n] ? id : "r" + n;
+  if (v.length > 1) return id; // 0が10になったとき:つづけて斜線で消せるように、そのまま
+  if (!P.v["h" + low]) return "h" + low; // かりてきた10を書く枠へ
+  return P.v["h" + low].length < 2 && !P.v["k" + low] && kOn(low) ? "k" + low : "r" + low;
+}
+function strike(id) {
+  var warned = P.warn, wasLent = lent().some(function (u) { return u.c === id; }); P.warn = null; P.sel = id;
+  if (warned) say("いいね。つぎも 考えてみよう", "");
+  if (!P.x[id]) {
+    keep(id); P.x[id] = 1;
+    // 掛け算:縦にならんだ点線の枠は、1つに斜線を引いたら まとめて消す
+    var mate = P.M && P.M.used.filter(function (u) { return u.c === id; })[0];
+    if (mate) P.M.used.forEach(function (u) { if (u.r === mate.r && P.v[u.c]) P.x[u.c] = 1; });
+  }
+  if (P.M) { var u = P.M.cells[id].up; if (u && !P.v[u]) P.sel = u; else if (!lendBox(id) && isSmall(id)) { P.sel = asking() ? "q" : followM(id, ""); var rest = warned && P.M.used.filter(function (z) { return z.c === id; })[0]; if (rest && (rest = forgot(rest.r))) { warnEra(rest); touchd(); draw(); return; } if (P.due && (rest = forgot(P.due))) { if (!asking()) P.sel = rest; draw(); return; } P.due = null; if (P.sel === id && mate) P.sel = mate.r; if (P.cont) { resume(); draw(); return; } } }
+  if (P.op === "-") { var nx = (id.charAt(0) === "a" ? "h" : "k") + id.charAt(1); if (/^[ah]/.test(id) && !P.v[nx]) P.sel = nx; } // 消したら、書き直す枠へ
+  // 借りられた数を消したら、つぎに書く枠へ。まだ残っていれば つづけて知らせる
+  if (wasLent) {
+    if (warned && lent()[0]) { warnLent(lent()[0]); touchd(); draw(); return; }
+    var to = target(); if (to.id !== "go" && !asking()) P.sel = to.stay || to.id;
+  }
+  settle("いいね。つぎも 考えてみよう"); touchd(); draw();
+}
+// 斜線を消す:えらんだ数字の斜線。斜線を引くと上の枠へ移るので、そのときは下の数字の斜線を消す
+function unstrike(id) {
+  var n = id && !P.M ? id.charAt(1) : "", l = [id]; if (P.M && id && P.M.cells[id] && P.M.cells[id].un) l.push(P.M.cells[id].un); if (n && id === "k" + n) l.push("h" + n, "a" + n); if (n && id === "h" + n) l.push("a" + n);
+  l = l.filter(function (z) { return z && P.x[z]; });
+  if (!l.length) { say("斜線のある数字を おしてから「斜線を消す」を おしてね", ""); return; }
+  keep(P.sel); delete P.x[l[0]]; P.sel = l[0]; settle(""); draw();
+}
+// 引き算は、6−6=0 のように答えの左が0になる位にも 0を書く
+function want(n) { var s = String(P.ans); return n < s.length ? s.charAt(s.length - 1 - n) : P.op === "-" && n < P.la ? "0" : ""; }
+
+// ===== 手書き:枠の中に そのまま書く =====
+var ink = { cell: null, s: [], cur: null, timer: null };
+var WAIT = 750;
+function at(x, y, pad) {
+  for (var id in geo) {
+    var g = geo[id]; if (!g || g.x === undefined) continue;
+    if (id.charAt(0) === "k" && !kOn(Number(id.charAt(1)))) continue;
+    var side = pad + (!given(id) && isSmall(id) ? g.w * 0.3 : 0); // 小さい枠は 左右を広めに受けつける
+    if (x >= g.x - side && x <= g.x + g.w + side && y >= g.y - pad && y <= g.y + g.h + pad) return id;
+  }
+  return null;
+}
+function pos(e) { var r = $("board").getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+function down(e) {
+  if (!P || P.busy) return; touchd();
+  var p = pos(e), id = null;
+  clearTimeout(ink.timer);
+  if (ink.cell) { var g = geo[ink.cell], m = g.w * (isSmall(ink.cell) ? 0.35 : 0.22); if (p[0] > g.x - m && p[0] < g.x + g.w + m && p[1] > g.y - m && p[1] < g.y + g.h + m) id = ink.cell; else flush(); }
+  id = id || at(p[0], p[1], 0) || at(p[0], p[1], 5);
+  ink.cur = id ? { id: id, p: [p] } : null;
+}
+function len(s) { var l = 0, i; for (i = 1; i < s.length; i++) l += Math.sqrt(Math.pow(s[i][0]-s[i-1][0], 2) + Math.pow(s[i][1]-s[i-1][1], 2)); return l; }
+function move(e) {
+  if (!ink.cur) return; var c = ink.cur, p = pos(e), q = c.p[c.p.length - 1];
+  if (Math.abs(p[0]-q[0]) + Math.abs(p[1]-q[1]) < 1.5) return;
+  c.p.push(p); touchd();
+  if (!given(c.id) && ink.cell !== c.id && len(c.p) > 7) { ink.cell = c.id; ink.s = []; P.sel = c.id; draw(); }
+  paint();
+}
+function up() {
+  var c = ink.cur; ink.cur = null; if (!c || !P) return;
+  var l = len(c.p);
+  if (given(c.id)) { paint(); if (l > geo.C * 0.35) strike(c.id); else { P.sel = c.id; draw(); } return; }
+  if (l <= 7) { if (ink.cell) { ink.timer = setTimeout(flush, WAIT); } else { P.sel = c.id; draw(); } return; }
+  // 掛け算・割り算:数字の入った小さい枠を右下へ ななめになぞったら斜線
+  if (P.M && (isSmall(c.id) || lent().some(function (u) { return u.c === c.id; })) && P.v[c.id] && !ink.s.length) {
+    var g = geo[c.id], e = c.p[c.p.length - 1], dx = e[0] - c.p[0][0], dy = e[1] - c.p[0][1];
+    if (dx > g.w * 0.35 && dy > g.h * 0.35 && l < Math.sqrt(dx * dx + dy * dy) * 1.12) { ink.cell = null; paint(); strike(c.id); return; }
+  }
+  ink.s.push(c.p); paint(); ink.timer = setTimeout(flush, WAIT);
+}
+function paint() {
+  var cv = $("ink"), x = cv.getContext("2d"), all = ink.s.concat(ink.cur ? [ink.cur.p] : []);
+  x.clearRect(0, 0, cv.width, cv.height); x.lineWidth = ink.cur && given(ink.cur.id) ? 4 : 5; x.lineCap = x.lineJoin = "round"; x.strokeStyle = ink.cur && given(ink.cur.id) ? "#c4452f" : "#1f5fa8";
+  all.forEach(function (s) { x.beginPath(); s.forEach(function (p, i) { x[i ? "lineTo" : "moveTo"](p[0] + geo.bx, p[1] + geo.by); }); x.stroke(); });
+}
+function flush() {
+  clearTimeout(ink.timer); var id = ink.cell, s = ink.s; ink.cell = null; ink.s = []; paint();
+  if (!id || !P) return;
+  if (!s.length) { draw(); return; }
+  var gs = two(id) ? groups(s) : [s], out = "", ok = gs.length <= 2;
+  if (ok) gs.forEach(function (g) { var r = readDigit(g); if (r.p < 0.6) ok = false; out += r.d; });
+  if (!ok) { say("読めなかったよ。枠の中に もういちど 書いてね", ""); draw(); return; }
+  setV(id, out);
+}
+var area = $("area");
+function tch(f) { return function (e) { e.preventDefault(); if (e.touches && e.touches.length > 1) return; f(e.changedTouches[0]); }; }
+area.addEventListener("touchstart", tch(down), { passive: false });
+area.addEventListener("touchmove", tch(move), { passive: false });
+area.addEventListener("touchend", tch(up), { passive: false });
+area.addEventListener("touchcancel", tch(up), { passive: false });
+area.addEventListener("mousedown", function (e) { down(e); });
+window.addEventListener("mousemove", function (e) { if (ink.cur) move(e); });
+window.addEventListener("mouseup", function () { if (ink.cur) up(); });
+document.addEventListener("keydown", function (e) {
+  if (!P || $("play").className.indexOf("active") < 0) return;
+  if (/^[0-9]$/.test(e.key)) key(e.key); else if (e.key === "Backspace") { e.preventDefault(); key("けす"); } else if (e.key === "Enter") { e.preventDefault(); key("こたえる"); }
+});
+
+// ===== 掛け算と割り算の筆算 =====
+// cells: 枠 {t: g=問題の数 b=記入枠 s=小さい枠, x,y,h(単位:1マス), val, ok:正しいとみなす書き方}
+// steps: 計算の順番 {w:書く枠, asks:たずねること, lines:ヒントの行(w の行は最後にならぶ), src:使う数字}
+// seq: 書いたあとに移る枠の順、fin: 答え合わせをする枠
+function dgs(n) { return String(n).split("").reverse().map(Number); }
+function model(a, b, op, tr) {
+  var M = { cells: {}, steps: [], seq: [], fin: [], lines: [], labels: [], used: [], lent: [], hold: {}, prev: {}, tr: tr || {} };
+  M.cell = function (id, t, x, y, h, val, zero) { M.cells[id] = { t: t, x: x, y: y, h: h, val: val, ok: zero ? ["", "0"] : [val] }; return id; };
+  M.step = function (s) { M.steps.push(s); return s; };
+  if (op === "*") mulModel(M, a, b); else divModel(M, a, b);
+  return M;
+}
+// 縦の位置は「数字の行」と「点線の枠の行」を分けて数える。点線の枠は どの課題でも同じ大きさにするため、1段を1000として足し、ypx で画素になおす
+var RH = 0.84, SH = 1000;
+function ypx(y) { var n = Math.floor(y / SH + 1e-9); return (y - n * SH) * geo.C + n * geo.S; }
+function wr(id, val, moot, x) { return { id: id, val: String(val), ok: [String(val)], moot: moot, x: x }; }
+function askSum(ex, a, head) { return { head: head || ex + " をしよう。", q: ex + "は いくつ?", ex: ex, a: [String(a)] }; }
+// 掛ける数の1けた×掛けられる数の1けた(くり上がりがあれば足す)
+function askMul(d, e, cin, head) { var l = [askSum(d + "×" + e, d * e, head)]; if (cin) l.push(askSum(d * e + "+" + cin, d * e + cin, "そうだね、" + d + "×" + e + "は" + d * e + "だね。くり上がりの" + cin + "を 足そう。")); return l; }
+function yes(d, e, cin) { return "そうだね、" + (cin ? d * e + "+" + cin + "は" + (d * e + cin) : d + "×" + e + "は" + d * e) + "だね。"; }
+
+function digitRow(M, o) {
+  var A = o.A, la = A.length, d = o.d, j = o.j, pre = o.pre, dot = o.dot, i, st;
+  // 1つの位ごとに「掛けて、点線の枠に分けて書く → その位を縦に足す」をくり返す
+  var col = []; // いまの位で足す数 [枠, 数]
+  function put(t, c, v) { var id = dot(t, c); M.cells[id].val = String(v); return wr(id, v, [pre + (c + j)], id); }
+  function split(v, w1, w2) { return { w: [w1, w2], lines: ["くり上がった数「" + Math.floor(v / 10) + "」は ここに書くよ", "くり上がらなかった数「" + v % 10 + "」は ここに書くよ"] }; }
+  // その位を縦に足す。いちばん左の位は、残った数を足すか おろす
+  function addCol(c, nums, next) {
+    var id = pre + (c + j), ex = nums.map(function (z) { return z[1]; }).join("+"), v = nums.reduce(function (x, z) { return x + z[1]; }, 0), p = o.lab + PLACE[c + j] + "の位を 足すよ。";
+    var era = "使った " + ex.replace(/\+/g, "と ") + "を 消すのを 忘れないでね", z = { w: [wr(id, v)], asks: [], src: nums.map(function (q) { return q[0]; }), cont: c < la && c === la - 1 };
+    if (v > 9) {
+      var up = c === la - 1 && !next.length ? wr(pre + (c + 1 + j), 1) : put("u", c + 1, 1), sp = split(v, up, wr(id, v % 10));
+      if (up.moot) next.unshift([up.id, 1]); else { z.cont = false; M.late = up.id; }
+      z.w = sp.w; z.asks = [askSum(ex, v, p)]; z.asks[0].note = era; z.lines = ["そうだね、" + ex + "は" + v + "だね。" + v + "の10は くり上がるよ"].concat(sp.lines);
+    } else z.text = nums.length > 1 ? p + "\n" + ex + " をしよう。\n" + era : o.lab + PLACE[c + j] + "の位は " + ex + "を そのまま おろそう。\n" + era;
+    M.step(z); M.seq.push(id);
+  }
+  for (i = 0; i < la; i++) {
+    var tot = A[i] * d, up = Math.floor(tot / 10), id = pre + (i + j), last = i === la - 1, head = "", next = [], mul = d + "×" + A[i], sp;
+    if (i === 0) head = o.head;
+    st = { w: [], asks: [], src: o.src(i), cont: col.length > 0 }; M.late = null;
+    if (!up && !col.length) { st.w = [wr(id, tot)]; st.text = head + (head ? "\n" : "") + mul + " をしよう。"; } // くり上がりなし
+    else {
+      st.asks = i ? [{ head: o.lab + mul + "を 計算しよう。", q: "答えは", ex: mul, a: [String(tot)] }] : [askSum(mul, tot, head)];
+      var low = col.length ? put("e", i, tot % 10) : wr(id, tot % 10), line0 = "そうだね、" + mul + "は" + tot + "だね。";
+      if (up) {
+        var hi = last && !col.length ? wr(pre + (i + 1 + j), up) : put("c", i + 1, up);
+        if (hi.moot) next.push([hi.id, up]); else M.late = hi.id;
+        sp = split(tot, hi, low); st.w = sp.w; st.lines = [line0 + tot + "の" + up * 10 + "は くり上がるよ"].concat(sp.lines);
+      } else { st.w = [low]; st.lines = [line0, "「" + tot + "」を ここに書くよ"]; }
+    }
+    M.step(st);
+    if (col.length) { col.splice(col.length - 1, 0, [dot("e", i), tot % 10]); addCol(i, col, next); } else M.seq.push(id);
+    if (M.late) M.seq.push(M.late);
+    col = next;
+    if (last && col.length) addCol(la, col, []);
+  }
+}
+
+function mulModel(M, a, b) {
+  var A = dgs(a), B = dgs(b), la = A.length, lb = B.length, n = la + lb, W = 0.8 + n, y = 0, i, k;
+  var ds = []; B.forEach(function (d, j) { if (d) ds.push(j); });
+  var one = ds.length === 1, rows = [], ANS = dgs(a * b);
+  function X(c) { return W - 1 - c; }
+  M.W = W; M.n = n; M.first = null;
+  A.forEach(function (d, c) { M.cell("a" + c, "g", X(c), y, RH, String(d)); }); y += RH;
+  M.sign = { y: y, s: "×" };
+  B.forEach(function (d, c) { M.cell("b" + c, "g", X(c), y, RH, String(d)); }); y += RH;
+  M.lines.push({ x: 0, w: W, y: y }); y += 0.07;
+  ds.forEach(function (j, r) {
+    var d = B[j], part = dgs(a * d), pre = one ? "r" : "p" + r + "_", st;
+    // 点線の枠:c=となりの位から くり上がった数、e=くり上がらなかった数、u=縦に足したときの くり上がり
+    function dot(t, col) { return t + r + "_" + (col + j); }
+    if (la > 2) { for (i = 2; i < la; i++) M.cell(dot("u", i), "s", X(i + j), y, SH, ""); y += SH; }
+    if (la > 1) { for (i = 1; i < la; i++) M.cell(dot("e", i), "s", X(i + j), y, SH, ""); M.cell(dot("u", la), "s", X(la + j), y, SH, ""); y += SH; }
+    for (i = 1; i <= la; i++) { M.cell(dot("c", i), "s", X(i + j), y, SH, ""); ["u", "e", "c"].forEach(function (t) { if (M.cells[dot(t, i)]) M.used.push({ c: dot(t, i), r: pre + (i + j) }); }); } y += SH;
+    for (i = 0; i <= la; i++) M.cell(pre + (i + j), "b", X(i + j), y, RH, i < part.length ? String(part[i]) : "", i >= part.length);
+    if (one) for (i = 0; i < j; i++) {
+      M.cell("r" + i, "b", X(i), y, RH, "0"); M.seq.push("r" + i);
+      M.step({ w: [wr("r" + i, "0")], asks: [], src: ["b" + i], lines: [PLACE[i] + "の位の 0を かけると 0だね。", "「0」を ここに書くよ"] });
+    }
+    y += RH;
+    digitRow(M, { A: A, d: d, j: j, pre: pre, dot: dot, lab: "", src: function (z) { return ["b" + j, "a" + z]; }, head: one || r === 0 ? "" : PLACE[j] + "の位の " + d + "を かけるよ。" + PLACE[j] + "の位から 書こう。" });
+    rows.push({ pre: pre, j: j, d: part });
+  });
+  if (!one) {
+    M.lines.push({ x: 0, w: W, y: y }); y += 0.07;
+    for (i = 1; i < n; i++) M.cell("t" + i, "s", X(i), y, SH, ""); y += SH;
+    for (i = 0; i < n; i++) M.cell("r" + i, "b", X(i), y, RH, i < ANS.length ? String(ANS[i]) : "", i >= ANS.length); y += RH;
+    var cy = 0;
+    for (k = 0; k < ANS.length; k++) {
+      var parts = [], src = [], s = cy;
+      if (cy) { parts.push(1); src.push("t" + k); }
+      rows.forEach(function (R0) { var v = R0.d[k - R0.j]; if (v !== undefined) { parts.push(v); src.push(R0.pre + k); s += v; } });
+      var ex = parts.join("+"), z = { w: [], src: src, asks: [], lines: [] };
+      if (s > 9) {
+        z.asks.push(askSum(ex, s)); z.lines = ["そうだね、" + ex + "は" + s + "だよね。" + s + "の10は くり上がるよ", "くり上がった数「1」は ここに書くよ", "くり上がらなかった数「" + s % 10 + "」は ここに書くよ"];
+        z.w.push(wr("t" + (k + 1), 1, ["r" + (k + 1)])); M.cells["t" + (k + 1)].val = "1";
+      } else z.text = (k ? "" : "さいごに 足し算を しよう。\n") + (parts.length > 1 ? ex + " をしよう。" : "上の " + parts[0] + " を そのまま おろそう");
+      z.w.push(wr("r" + k, s % 10)); M.step(z); M.seq.push("r" + k); cy = s > 9 ? 1 : 0;
+    }
+  }
+  for (i = 0; i < n; i++) if (M.cells["r" + i]) M.fin.push("r" + i);
+  for (i = 0; i < n; i++) M.labels.push({ x: X(i), s: PLACE[i] });
+  M.H = y; M.first = M.seq[0]; M.start = "右の 一の位から 計算しよう"; M.say = String(a * b);
+}
+
+function divModel(M, a, b) {
+  var A = dgs(a), B = dgs(b), la = A.length, lb = B.length, W = lb + 0.4 + la, y = 0, i, Q = dgs(Math.floor(a / b)), rem = a % b, k = 0;
+  function X(c) { return W - 1 - c; }
+  M.W = W; M.n = la; M.div = true;
+  for (i = 0; i < la; i++) { M.cell("q" + i, "b", X(i), y, RH, i < Q.length ? String(Q[i]) : "", i >= Q.length); M.labels.push({ x: X(i), s: PLACE[i] }); if (i < Q.length) M.fin.push("q" + i); }
+  for (i = Q.length; i < la; i++) M.fin.push("q" + i);
+  y += RH + 0.05; M.lines.push({ x: lb + 0.2, w: la + 0.2, y: y }); M.arc = { x: lb + 0.02, y: y, h: (lends(Q.length - 1) ? SH : 0) + RH }; y += 0.05;
+  // その段の引き算で くり下がりがあるときだけ、点線の枠(借りてきた数)を置く
+  function lends(c) { var N = Math.floor(a / b), T = Math.floor(a / Math.pow(10, c)) - Math.floor(N / Math.pow(10, c + 1)) * 10 * b, p = Q[c] * b; return subB(T, p).some(function (z) { return z; }); }
+  function smalls(r, lo, hi) { for (var j = lo; j <= hi; j++) { M.cell("s" + r + "_" + j, "s", X(j), y, SH, ""); } y += SH; }
+  function link(r, pre, lo, hi) { for (var j = lo; j <= hi; j++) { M.cells[pre + j].up = "s" + r + "_" + j; M.cells["s" + r + "_" + j].un = pre + j; } }
+  if (lends(Q.length - 1)) smalls(0, Q.length - 1, la - 1);
+  A.forEach(function (d, c) { M.cell("a" + c, "g", X(c), y, RH, String(d)); });
+  B.forEach(function (d, c) { M.cell("b" + c, "g", lb - 1 - c, y, RH, String(d)); }); if (lends(Q.length - 1)) link(0, "a", Q.length - 1, la - 1); y += RH;
+  var c = Q.length - 1, cur = Math.floor(a / Math.pow(10, c)), pre = "a", bs = B.map(function (d, j) { return "b" + j; });
+  while (c >= 0) {
+    var T = cur, TD = dgs(T), len = TD.length, q = Q[c], p = q * b, PD = dgs(p), r = T - p, RD = dgs(r), srcT = TD.map(function (d, j) { return pre + (j + c); });
+    // たてる
+    // 見当をつけた商が大きすぎるときは、その商(tq)で一度 掛け算をしてから、1小さい商で やり直す
+    var est = lb > 1 ? Math.min(9, Math.floor(Math.floor(T / 10) / Math.floor(b / 10))) : q, tq = Math.max(q, Math.min(est, M.tr[c] === undefined ? est : M.tr[c])), tp = tq * b, wide = Math.max(len, dgs(tp).length);
+    M.tries = M.tries || {}; if (est > q) M.tries[c] = { k: k, q: q, est: est, t: tq, p: tp };
+    var no = k === 0 && c + 1 < la ? "そうだね、0個だね。" + T + "で 考えよう。" : "", st, ask, l;
+    if (lb === 1) { ask = { head: "【たてる】" + no, q: T + "の中に " + b + "は 何個 ある?", a: [String(q)] }; l = "【たてる】そうだね、" + b + "×" + q + "=" + p + "だから " + q + "個 あるよ"; }
+    else {
+      var t1 = Math.floor(T / 10), b1 = Math.floor(b / 10), raw = Math.floor(t1 / b1);
+      ask = { head: "【たてる】" + (no || T + "÷" + b + "を 考えよう。"), q: t1 * 10 + "÷" + b1 * 10 + "は だいたい いくつ?", a: [String(raw), String(est)] };
+      l = "【たてる】" + (tq < est ? b + "×" + (tq + 1) + "=" + b * (tq + 1) + "は " + T + "より 大きかったね。1 小さくしよう" : raw > 9 ? "1つの位に 書けるのは 9までだよ。" : "だいたい " + est + "だね。");
+    }
+    ask.ex = ""; ask.nt = "←ここに 数を 書いてね";
+    if (no) { // 商がたたない位は 空けておくことを、その枠を指しながら言う
+      ask.skip = { cells: [], text: "" }; for (i = la - 1; i > c; i--) { ask.skip.cells.unshift("q" + i); ask.skip.text += (ask.skip.text ? "と " : "") + PLACE[i] + "の位"; }
+      ask.skip.text += "の 商には 何も 書かずに、";
+    }
+    function few(v, pre, lo) { return { src: dgs(v).map(function (d, j) { return pre + (lo + j); }).concat(bs), head: "【たてる】", q: v + "の中に " + b + "は 何個 ある?", a: ["0"], ex: "", nt: ask.nt }; } // 0個のときも、ふつうの計算と同じように たずねる
+    M.step({ pz: lb === 1 ? "そうだね、" + q + "個 あるね。" : "そうだね、だいたい #だね。", w: [wr("q" + c, tq)], asks: no ? [few(Math.floor(a / Math.pow(10, c + 1)), "a", c + 1), ask] : [ask], src: srcT.concat(bs), lines: [l, "商に「" + tq + "」を ここに書くよ"] }); M.seq.push("q" + c); if (est > q) M.tries[c].gi = M.steps.length - 1; M.cells["q" + c].ok = [String(tq)]; M.cells["q" + c].val = String(tq);
+    // かける
+    // 2けたで割るときの くり上がりは、掛け算の筆算と同じように 点線の枠に書いてから足す
+    var cy = 0, hi = c + len - 1, room = lb > 1 && est * B[0] > 9, memo = lb > 1 && tq * B[0] > 9, TP = dgs(tp), dt = (function (k, c) { return function (t, col) { return t + k + "_" + (col + c); }; })(k, c);
+    if (memo) {
+      for (i = 1; i < wide; i++) M.cell(dt(i < lb ? "e" : "u", i), "s", X(c + i), y, SH, "");
+      for (i = 1; i < wide; i++) { M.cell(dt("c", i), "s", X(c + i), y + SH, SH, ""); [i < lb ? "e" : "u", "c"].forEach(function (t) { M.used.push({ c: dt(t, i), r: "p" + k + "_" + (c + i) }); }); }
+    }
+    if (room) y += 2 * SH;
+    for (i = 0; i < wide; i++) M.cell("p" + k + "_" + (c + i), "b", X(c + i), y, RH, i < TP.length ? String(TP[i]) : "", i >= TP.length); y += RH;
+    M.lines.push({ x: X(c + wide - 1), w: wide, y: y }); y += 0.05;
+    if (memo) digitRow(M, { A: B, d: tq, j: c, pre: "p" + k + "_", dot: dt, lab: "【かける】", src: (function (c) { return function (z) { return ["q" + c, "b" + z]; }; })(c), head: "【かける】" + tq + "×" + b + " をしよう。まず " + tq + "×" + B[0] + "だよ。" });
+    else for (i = 0; i < lb; i++) {
+      var tot = tq * B[i] + cy, up = Math.floor(tot / 10), last = i === lb - 1;
+      st = { w: [], asks: askMul(tq, B[i], cy, "【かける】" + tq + "×" + (i ? B[i] : b) + " をしよう。" + (lb > 1 && !i ? "まず " + tq + "×" + B[i] + "だよ。" : "")), src: ["q" + c, "b" + i], lines: [yes(tq, B[i], cy)] };
+      if (up && last) { st.w.push(wr("p" + k + "_" + (c + i + 1), up)); st.lines.push(tot + "の 左の「" + up + "」を ここに書くよ"); } // 割り算では 積をそのまま書くだけなので、くり上がりとは言わない
+      if (up && !last) st.lines[0] += up + "は くり上がるから おぼえておこう";
+      st.w.push(wr("p" + k + "_" + (c + i), tot % 10)); st.lines.push(up && last ? tot + "の 右の「" + tot % 10 + "」を ここに書くよ" : up ? "くり上がらなかった数「" + tot % 10 + "」は ここに書くよ" : "「" + tot + "」を ここに書くよ");
+      M.step(st); M.seq.push("p" + k + "_" + (c + i)); if (up && last) M.seq.push("p" + k + "_" + (c + i + 1)); cy = up;
+    }
+    if (tq > q) { // 引けないことを確かめて、商を1小さく書き直す
+      M.step({ re: { k: k, c: c, t: tq, last: M.seq[M.seq.length - 1] }, w: [wr("q" + c, tq - 1)], asks: [], src: srcT.concat(TP.map(function (d, j) { return "p" + k + "_" + (j + c); })), text: "【ひく】" + tp + "は " + T + "より 大きいから、ひけないね。\n商の「" + tq + "」を 1 小さい「" + (tq - 1) + "」に 書き直して、\n" + b + "×" + (tq - 1) + "で やり直そう" });
+    }
+    // つぎの数字をおろす位置まで決めてから、引いた答えの行を作る
+    var e = c - 1; while (e > 0 && Q[e] === 0) e--; if (c === 0) e = 0;
+    var fin = e < 0 || c === 0 || (e === 0 && Q[0] === 0), k1 = k + 1, m = "m" + k1 + "_", top = c + Math.min(lb, len) - 1, more = !fin && lends(e), y0 = y + (more ? SH : 0), j;
+    if (more) smalls(k1, e, top);
+    for (j = e; j <= top; j++) {
+      var val, lead;
+      if (j >= c) { val = j - c < RD.length ? RD[j - c] : 0; lead = r < Math.pow(10, j - c) || (r === 0 && j === c); }
+      else { val = A[j]; lead = Math.floor(a / Math.pow(10, j)) % Math.pow(10, c - j) === 0 && r === 0; }
+      if (fin && j === 0) lead = false;
+      M.cell(m + j, "b", X(j), y0, RH, lead && j >= c ? "" : String(val), lead);
+    }
+    if (more) link(k1, m, e, top);
+    y = y0 + RH;
+    if (fin) for (j = e; j <= top; j++) M.fin.push(m + j);
+    subSteps(M, { D: TD, P: PD, c: c, min: pre, pr: "p" + k + "_", res: m, s: "s" + k + "_", top: top, ex: T > 9 ? T + "−" + p : "", one: r < 10 });
+    // おろす。たてられないときは 商に0
+    var cc = c - 1, v = r, done = "【ひく】" + T + "−" + p + "=" + (r === 0 ? "0で ぴったりだね。" : r + "だね。\n" + r + "は わる数の " + b + "より 小さいから、" + (c ? "つぎの " + PLACE[c - 1] + "の位に うつろう。" : ""));
+    if (c === 0) M.end = T + "−" + p + "=" + (r ? r + "で、あまりは " + r + "だね。" : "0で ぴったりだね。"); // けたが変わることを はっきり言ってから おろす
+    while (cc >= 0) {
+      v = v * 10 + A[cc];
+      M.step({ now: 1, pre: done + (r > 0 && cc === c - 1 ? "\n次は?" : "\nこれで " + PLACE[cc + 1] + "の位は 終わり。次は?"), preSrc: [], stay: cc === c - 1 ? m + (cc + 1) : "q" + (cc + 1), mv: r > 0 && cc === c - 1, w: [wr(m + cc, A[cc], M.cells[m + cc].ok.length > 1 ? ["q" + cc] : null)], asks: [], src: ["a" + cc], text: "【おろす】つぎの " + A[cc] + "を ここに おろそう" }); if (r === 0 && cc === c - 1) M.hold[m + cc] = m + c; else M.prev[m + cc] = M.seq[M.seq.length - 1]; M.seq.push(m + cc);
+      if (v >= b) break;
+      M.step({ w: [wr("q" + cc, 0)], asks: [few(v, m, cc)], pz: "そうだね、0個だね。", src: few(v, m, cc).src, lines: ["商に「0」を ここに書くよ"] }); M.seq.push("q" + cc);
+      done = v + "の中に " + b + "は ないね。"; if (!cc) M.end = done + "あまりは " + v + "だね。"; cc--;
+    }
+    cur = v; c = cc; pre = m; k = k1;
+  }
+  M.H = y; M.first = "q" + (la - 1); M.start = "左の 大きい位から 計算しよう"; M.say = Math.floor(a / b) + (rem ? " あまり " + rem : "");
+}
+// 割り算の中の引き算。くり下がりのことばは 引き算の筆算と同じ
+function subSteps(M, o) {
+  var n = o.D.length, lent = 0, i, j;
+  function pl(z) { return PLACE[z + o.c] + "の位"; }
+  function id(p, z) { return p + (z + o.c); }
+  function res(l) { return l.map(function (z) { return id(o.res, z); }).filter(function (z) { return M.cells[z]; }); }
+  var red = {}, lends = o.D.some(function (d, z) { return d < (o.P[z] || 0); }); // red: 1貸した位
+  var all = []; for (j = 0; j < n; j++) { all.push(id(o.min, j)); if (j < o.P.length) all.push(id(o.pr, j)); }
+  // くり下がりのある引き算は、位ごとの説明の前に「100から 96を 引こう」と 全体の式を見せる
+  var intro = o.ex && lends ? { key: "in" + o.s, src: all, text: "【ひく】" + o.ex.replace("−", "から ") + "を 引こう" } : null;
+  for (i = 0; i < n; i++) {
+    var d = o.D[i], p = o.P[i] || 0, self = d - (red[i] ? 1 : 0), R = id(o.res, i), cell = M.cells[R], small = id(o.s, i), now9 = red[i] === 9;
+    if (now9) self = 9;
+    var src = [red[i] ? small : id(o.min, i)]; if (i < o.P.length) src.push(id(o.pr, i));
+    var hd = "【ひく】" + (o.ex ? i ? "つぎは " + pl(i) + "。" : "" : "");
+    if (self < p) {
+      for (j = i + 1; o.D[j] === 0; j++);
+      M.step({ intro: i ? null : intro, now: 1, pre: hd + self + "から" + p + "は ひけないね", preSrc: src, asks: [], src: [id(o.min, j)],
+        w: [redW(j, o.D[j] - 1, i)], text: (j > i + 1 ? pl(i + 1) + "は0だから、" : "") + pl(j) + "の" + o.D[j] + "を消して、1減らした数を " + pl(j) + "の小さい枠に書こう" });
+      red[j] = 1;
+      for (var z = j - 1; z > i; z--) { red[z] = 9; M.step({ now: 1, asks: [], src: [id(o.min, z)], w: [redW(z, 9, i)], text: pl(z) + "の0は 10になって、1を貸したよ。残りの「9」を 小さい枠に書こう" }); }
+      var full = self + 10, w = wr(small, red[i] ? full : 10, res([i]), red[i] ? id(o.min, i) : null); if (!red[i]) w.ok.push(String(full));
+      M.step({ now: 1, asks: [], src: [id(o.s, i + 1)], w: [w], text: red[i] ? pl(i + 1) + "から借りてきた10と " + self + "で「" + full + "」。\n小さい枠に「" + full + "」と 書きなおそう" : pl(i + 1) + "から借りてきた10を " + pl(i) + "の小さい枠に書こう" });
+      M.step({ now: 1, asks: [], src: [small].concat(red[i] ? [] : id(o.min, i), id(o.pr, i)), w: [wr(R, full - p)], text: tenText(small, red[i], self, full, p) });
+      M.seq.push(R); continue;
+    }
+    if (!cell || cell.val === "") continue; // 左はしの0は 書かない
+    if (o.ex && !i && (o.one || !lends)) { // 27−27 や 95−72 のように くり下がりがないなら、位に分けずに 全体の式だけを言う
+      var ws = [wr(R, self - p)]; if (!lends) for (j = 1; j < n; j++) if (M.cells[id(o.res, j)] && M.cells[id(o.res, j)].val !== "") ws.unshift(wr(id(o.res, j), o.D[j] - (o.P[j] || 0))); // 23なら 2、3の順に書く
+      M.step({ w: ws, asks: [], src: all, all: ws.length > 1, text: "【ひく】" + o.ex + " をしよう" }); ws.forEach(function (w) { M.seq.push(w.id); }); if (!lends) break; continue;
+    }
+    M.step({ intro: i ? null : intro, w: [wr(R, self - p)], asks: [], src: src, text: hd + (i < o.P.length ? (o.ex && !i ? "まず " + pl(i) + "の " + self + "−" + p + "だよ" : self + "−" + p + " をしよう") : self + " を そのまま おろそう") }); M.seq.push(R);
+  }
+  function redW(j, v, i) {
+    var x = wr(id(o.s, j), v, res([i, j]), id(o.min, j)); x.ok.push(String(v + 10));
+    M.lent.push({ c: id(o.min, j), r: id(o.s, j), n: j + o.c, ok: x.ok }); return x; }
+}
+function tenText(small, lent, self, full, p) { return function () { return lent || P.v[small] === String(full) ? full + "から" + p + "を引こう" : "「10と" + self + "」から" + p + "を引こう"; }; }
+
+function satC(id) { return P.M.cells[id].ok.indexOf(P.v[id] || "") >= 0; }
+function satW(w) { return w.ok.indexOf(P.v[w.id] || "") >= 0 || !!(w.moot && w.moot.length && w.moot.every(satC)); }
+// 引き算:1減らした数を小さい枠に書いたのに、斜線で消していない「借りられた数」(割り算の中の引き算も)
+function lent() {
+  var l = [], c, n, d, h, k;
+  if (P.M) P.M.lent.forEach(function (u) {
+    var m = P.M.cells[u.c], v = m && (m.t === "g" ? m.val : P.v[u.c]);
+    if (v && !P.x[u.c] && P.v[u.r] && P.v[u.r] !== "10" && u.ok.indexOf(P.v[u.r]) >= 0) l.push({ c: u.c, n: u.n, v: v });
+  });
+  else if (P.op === "-") for (c = subB(P.a, P.b), n = 1; n < P.la; n++) {
+    if (!c[n - 1]) continue;
+    d = dg(P.a, n); h = P.v["h" + n]; k = P.v["k" + n];
+    if (d ? [h, k].some(function (z) { return z && z !== "10" && (z === String(d - 1) || z === String(d + 9)); }) : h === "9") { if (!P.x["a" + n]) l.push({ c: "a" + n, n: n, v: d }); }
+    else if (!d && h === "10" && k === "9" && !P.x["h" + n]) l.push({ c: "h" + n, n: n, v: h });
+  }
+  return l;
+}
+function stillLent(u, id) { var own = P.M ? P.M.lent.some(function (z) { return z.c === u.c && z.r === id; }) : id === "h" + u.n || id === "k" + u.n; return !own && lent().some(function (z) { return z.c === u.c; }); }
+function newLent() { return lent().filter(function (u) { return !P.told[u.c]; })[0]; }
+function warnLent(u) {
+  P.lv = 0; P.tgt = null; P.due = null; P.pause = -1; P.told[u.c] = 1; P.sel = P.warn = u.c;
+  say(PLACE[u.n] + "の位の 借りられた数「" + u.v + "」を 消し忘れているよ。\n「斜線」で 消そう", "hint");
+}
+// 掛け算:足し終わったのに 斜線で消していない くり上がり
+function forgot(id) { var l = P.M.used.filter(function (u) { return (!id || u.r === id) && P.v[u.c] && !P.x[u.c] && P.v[u.r] && satC(u.r); }); return l.length ? l[0].c : null; }
+function eraText(c) {
+  var r = P.M.used.filter(function (u) { return u.c === c; })[0].r, l = P.M.used.filter(function (u) { return u.r === r && P.v[u.c] && !P.x[u.c]; }).map(function (u) { return P.v[u.c]; });
+  return "使った " + l.join("と ") + "を 消し忘れているよ。\n「斜線」で 消そう";
+}
+function warnEra(c) { P.lv = 0; P.tgt = null; P.due = null; P.pause = -1; P.sel = P.warn = c; say(eraText(c), "hint"); }
+// ヒントで1つ書けたら、つづきの計算(その位を足す)のヒントへ そのまま進む
+function resume() {
+  P.cont = 0; var t = target(); if (t.gi === undefined || t.gi < 0) return;
+  P.tgt = t; P.lv = 3; touchd();
+  if (t.ask) { P.q = ""; P.sel = "q"; sayAsk(); } else { P.sel = t.id; if (t.em !== undefined) sayStep(t); else say(t.text, "hint"); }
+}
+function targetM() {
+  var M = P.M, gi, s, un, ask, t, id;
+  for (gi = 0; gi < M.steps.length; gi++) {
+    s = M.steps[gi]; un = s.w.filter(function (w) { return !satW(w); }); if (!un.length) continue;
+    t = { gi: gi, id: un[0].id, val: un[0].val, src: s.src, now: s.now, pz: s.pz, pre: s.pre, preSrc: s.preSrc, stay: s.stay, mv: s.mv, re: s.re, all: s.all, intro: s.intro };
+    t.stage = P.asked[gi] || 0;
+    ask = s.asks[t.stage];
+    if (ask) { t.ask = ask.a; if (ask.src) t.src = ask.src; t.skip = ask.skip; t.ex = ask.ex; t.nt = ask.nt; t.text = ask.head + "\n" + ask.q + (ask.note ? "\n" + ask.note : ""); }
+    else if (s.lines && s.lines.length) { t.em = s.lines.length - s.w.length + s.w.indexOf(un[0]); t.text = s.lines.join("\n"); }
+    else t.text = typeof s.text === "function" ? s.text() : s.text;
+    return t;
+  }
+  for (id in M.cells) if (M.cells[id].t === "b" && !satC(id)) return { id: id, src: [], text: "ここには 何も書かなくて いいよ。「数字を消す」で 消そう" };
+  if ((id = forgot())) return { id: id, gi: -1, era: 1, src: [], text: eraText(id) };
+  return { id: "go", src: [], text: (M.end ? M.end + "\n" : "") + "ぜんぶ書けたね。「こたえる」を おそう" };
+}
+// 書いたあと、計算の順で つぎの空いている枠へ移る
+// 商を書きかえたら、その商での掛け算に切りかえる。前の商で書いた掛け算は消す
+function retry(c, was) {
+  var o = P.M.tries[c], v = P.v["q" + c], n = Number(v), old = o.t, k = o.k, had = false, id;
+  if (!v) return false;
+  if (n < o.q) { if (was !== String(old) || old === o.q) return false; n = old - 1; } // 小さくしすぎたとき
+  if (n > o.est || n === old) return false;
+  for (id in P.v) if (new RegExp("^[pceu]" + k + "_").test(id) && P.v[id]) had = true;
+  if (had) for (id in P.M.cells) if (new RegExp("^[pceu]" + k + "_").test(id)) { delete P.v[id]; delete P.x[id]; delete P.bad[id]; delete P.miss[id]; }
+  P.tr = copy(P.tr); P.tr[c] = n; remodel(o.gi);
+  return had ? P.b + "×" + old : false;
+}
+function remodel(gi) {
+  var z; P.M = model(P.a, P.b, P.op, P.tr); for (z in P.asked) if (Number(z) > gi) delete P.asked[z];
+  P.lv = 0; P.tgt = null; P.due = null; P.pause = -1; layout();
+}
+function followM(id, v, typed) {
+  var M = P.M, i, t;
+  if (M.div && (t = targetM()).re) return isSmall(id) ? t.re.last : id; // 大きすぎた商:ひけないことに気づくまで、書いた所にとどまる
+  if (isSmall(id)) {
+    if (lendBox(id) && typed && v === "1") return id;
+    t = targetM(); if (lendBox(id) && t.now && isSmall(t.id) && t.id !== id && !P.v[t.id]) return t.id;
+  }
+  for (i = 0; i < M.seq.length; i++) if (!P.v[M.seq[i]]) {
+    t = M.hold[M.seq[i]]; // 引いて0になったとき:まだ位を変えず、0の枠で止まる(【おろす】のヒントか、つぎの数字で移る)
+    if (M.prev[M.seq[i]] === id && targetM().id === M.seq[i]) return id; // あまりや 商の0を書いたとき:「うつろう」「おろす」まで その位にとどまる
+    return t && t !== id && !P.v[t] ? t : M.seq[i];
+  }
+  return id;
+}
+function layoutM(aw, ah) {
+  var M = P.M, D = dotSize(ah), rows = Math.floor(M.H / SH), C = Math.floor(Math.min(96, (aw - 16) / (M.W + (M.div ? 0.1 : 0.3)), (ah - 40 - rows * D.h) / (M.H - rows * SH + 0.05))), id, c, sm, top = 27;
+  var X = Math.floor(Math.max(C, Math.min(C * 1.35, 84, (aw - 16) / (M.W + 0.3)))); // 低い枠は 書きやすいように横へ広げる
+  geo = { C: C, S: D.h };
+  for (id in M.cells) { c = M.cells[id]; sm = c.t === "s"; geo[id] = { x: c.x * X + (sm ? (X - D.w) / 2 : 3), y: top + ypx(c.y) + 1, w: sm ? D.w : X - 6, h: ypx(c.h) - 3 }; }
+  geo.X = X; geo.w = M.W * X; geo.hh = top + ypx(M.H) + 6; geo.top = top;
+}
+function drawM() {
+  var M = P.M, C = geo.C, X = geo.X, h = "", i, id;
+  for (i = 0; i <= M.n; i++) h += '<div class="g" style="left:' + (geo.w - i * X - 1) + 'px;top:' + geo.top + 'px;height:' + (geo.hh - geo.top) + 'px"></div>';
+  M.labels.forEach(function (l) { h += '<div class="lab" style="left:' + l.x * X + 'px;top:' + (geo.top - 26) + 'px;width:' + X + 'px' + (X < 50 ? ";font-size:11px" : "") + '">' + R(l.s + "の位") + '</div>'; });
+  M.lines.forEach(function (l) { h += '<div class="ln" style="left:' + l.x * X + 'px;top:' + (geo.top + ypx(l.y) - 1) + 'px;width:' + l.w * X + 'px"></div>'; });
+  if (M.sign) h += '<div class="c" style="left:0;top:' + (geo.top + ypx(M.sign.y)) + 'px;width:' + X * 0.8 + 'px;font-size:' + C * 0.6 + 'px;line-height:' + C * RH + 'px">' + M.sign.s + '</div>';
+  if (M.arc) h += '<svg style="position:absolute;left:' + M.arc.x * X + 'px;top:' + (geo.top + ypx(M.arc.y) - 1) + 'px" width="' + X * 0.36 + '" height="' + ypx(M.arc.h) + '" viewBox="0 0 10 40" preserveAspectRatio="none"><path d="M5 0Q13 20 2 39" fill="none" stroke="#22332a" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>';
+  for (id in M.cells) h += cellHtml(id, M.cells[id].t === "g" ? M.cells[id].val : P.v[id] || "", M.cells[id].t === "g", M.cells[id].t === "s");
+  return h;
+}
+
+// ===== ヒント:いま書くべき枠を1つ決める =====
+// 小さい枠に残っている(斜線で消していない)数
+function vals(n) { return ["h" + n, "k" + n].filter(function (z) { return P.v[z] && !P.x[z]; }).map(function (z) { return P.v[z]; }); }
+function has(n, v) { return vals(n).indexOf(String(v)) >= 0; }
+// つぎに書く小さい枠:空いているほう。まちがった数なら その枠
+function slot(n, keepH) { return P.x["h" + n] || (keepH && P.v["h" + n]) ? "k" + n : "h" + n; }
+function real(l) { return l.filter(function (z) { return geo[z]; }); }
+function target() {
+  if (P.M) return targetM();
+  var i, c = P.op === "+" ? addC(P.a, P.b) : subB(P.a, P.b);
+  for (i = 0; i < P.n; i++) {
+    var v = P.v["r" + i] || "", w = want(i), da = dg(P.a, i), db = dg(P.b, i), cin = i > 0 && c[i - 1], id = "r" + i;
+    if (v === w) continue;
+    var src = []; if (i < P.la) src.push("a" + i); if (i < P.lb) src.push("b" + i);
+    if (w === "") return { id: id, src: [], text: PLACE[i] + "の位には 何も書かなくて いいよ。「数字を消す」で 消そう" };
+    if (P.op === "+") {
+      if (cin && P.v["h" + i] !== "1") return { id: "h" + i, val: "1", src: ["r" + (i - 1), "a" + (i - 1), "b" + (i - 1)].filter(function (z) { return geo[z]; }), text: PLACE[i - 1] + "の位が " + (dg(P.ans, i - 1) ? "10をこえたね" : "10になったね") + "。くり上がりの1を 小さい枠に書こう" };
+      if (cin) src.unshift("h" + i);
+      var parts = []; if (cin) parts.push("1"); if (i < P.la) parts.push(da); if (i < P.lb) parts.push(db);
+      // くり上がるとき:先に くり上がりの1(em:1)、書けたら 1の位の数字(em:2)
+      if (c[i]) {
+        var up1 = P.v["h" + (i + 1)] === "1", all = da + db + (cin ? 1 : 0), ex = parts.join("+");
+        if (!P.asked[i]) return { id: id, src: src, col: i, ask: all, ex: ex, text: ex + " をしよう。\n" + ex + "は いくつ?" };
+        return { id: id, src: src, em: up1 ? 2 : 1, at: up1 ? null : "h" + (i + 1), text: "そうだね、" + ex + "は" + all + "だよね。" + all + "の10は くり上がるよ\nくり上がった数「1」は ここに書くよ\nくり上がらなかった数「" + all % 10 + "」は ここに書くよ" };
+      }
+      return { id: id, src: src, text: parts.length > 1 ? parts.join("+") + " をしよう。" : "上の " + parts[0] + " を そのまま おろそう" };
+    }
+    // 引き算
+    var self = cin ? (da === 0 ? 9 : da - 1) : da, full = self + 10, j, k, step;
+    if (cin && !has(i, self) && !(self < db && has(i, full)) && (step = reduce(i))) return step;
+    if (self < db) {
+      for (j = i + 1; j < P.la - 1 && dg(P.a, j) === 0; j++);
+      var used = cin && has(i, self) ? [P.x["h" + i] || P.v["h" + i] !== String(self) ? "k" + i : "h" + i] : ["a" + i], mine = used.concat("b" + i);
+      if (!has(j, dg(P.a, j) - 1) && !(has(j, dg(P.a, j) + 9) && dg(P.a, j) - 1 < dg(P.b, j))) {
+        step = reduce(j); step.pre = self + "から" + db + "は ひけないね"; step.preSrc = real(mine);
+        if (j > i + 1) step.text = PLACE[i + 1] + "の位は0だから、" + step.text; return step;
+      }
+      for (k = j - 1; k > i; k--) if (!has(k, 9)) {
+        if (has(k, 10)) return { id: "k" + k, val: "9", now: 1, src: ["h" + k], text: PLACE[k] + "の位の10を消して、1減らした数を 上の小さい枠に書こう" };
+        return { id: slot(k), val: "10", now: 1, src: ["a" + k], text: PLACE[k + 1] + "の位から借りてきた10を " + PLACE[k] + "の位の小さい枠に書こう" };
+      }
+      if (full > 10 && has(i, full)) return { id: id, now: 1, src: real([vals(i)[0] === String(full) && !P.x["h" + i] ? "h" + i : "k" + i, "b" + i]), text: full + "から" + db + "を引こう" };
+      if (has(i, 10)) return { id: id, now: 1, src: real(["h" + i, "k" + i].filter(function (z) { return P.v[z] && !P.x[z]; }).concat(cin ? [] : "a" + i, "b" + i)), text: "「10と" + self + "」から" + db + "を引こう" };
+      var up = slot(i, cin && has(i, self));
+      return { id: up, val: "10", now: 1, src: real(["h" + (i + 1)]), text: PLACE[i + 1] + "の位から借りてきた10を " + PLACE[i] + "の位の" + (up.charAt(0) === "k" ? "上の" : "") + "小さい枠に書こう" };
+    }
+    if (cin) src = src.filter(function (z) { return z !== "a" + i; }).concat(P.x["h" + i] || !has(i, P.v["h" + i]) || P.v["h" + i] !== String(self) ? "k" + i : "h" + i);
+    return { id: id, src: src, text: i < P.lb ? self + "−" + db + " をしよう" : self + " を そのまま おろそう" };
+  }
+  return { id: "go", src: [], text: "ぜんぶ書けたね。「こたえる」を おそう" };
+}
+// 1減らした数を書く
+function reduce(n) {
+  var d = dg(P.a, n);
+  if (d === 0) return { id: has(n, 10) ? "k" + n : slot(n), val: "9", now: 1, src: ["a" + n], text: has(n, 10) ? PLACE[n] + "の位の10を消して、1減らした数を 上の小さい枠に書こう" : PLACE[n] + "の位の0は 10になって、1を貸したよ。残りの数を 小さい枠に書こう" };
+  return { id: slot(n), val: String(d - 1), now: 1, src: ["a" + n], text: PLACE[n] + "の位の" + d + "を消して、1減らした数を " + PLACE[n] + "の位の小さい枠に書こう" };
+}
+// 割り算で あまりが残ったとき:「うつろう」まで見せて、一瞬おいてから 次の位へフォーカスを移し、「次は?」と聞く
+var MOVE_WAIT = 2500; // ミリ秒
+function moveOn(t) {
+  var me = P, k = t.pre.lastIndexOf("\n");
+  $("msg").innerHTML = "<div>" + R(t.pre.slice(0, k)) + '<br><span style="visibility:hidden">' + R(t.pre.slice(k + 1)) + "</span></div>";
+  setTimeout(function () {
+    if (P !== me || P.tgt !== t || P.lv !== 1 || P.busy || ink.cell || ink.cur) return;
+    P.sel = t.id; say(t.pre, "hint"); touchd(); draw();
+  }, MOVE_WAIT);
+}
+function hint(byHand, miss) {
+  if (!P || P.busy) return;
+  var le = miss ? null : newLent(); if (le && !asking()) { warnLent(le); touchd(); draw(); return; }
+  if (P.M && P.due && forgot(P.due)) { warnEra(forgot(P.due)); touchd(); draw(); return; }
+  if (strict()) { P.last = Date.now(); if (!P.warn && P.sel && P.v[P.sel] && P.M) P.sel = followM(P.sel, P.v[P.sel]); draw(); return; }
+  var paused = P.pause >= 0;
+  P.warn = P.due = null; P.cont = 0; P.pause = -1;
+  var t = target(), same = P.tgt && P.tgt.id === t.id && P.tgt.text === t.text;
+  if (t.intro && !P.told[t.intro.key]) {
+    var mi = P, it = { id: t.id, pre2: t.intro.src, src: [], text: t.intro.text };
+    P.told[t.intro.key] = 1; G.hints++; P.lv = 1; P.tgt = it; P.last = Date.now(); say(it.text, "hint"); draw();
+    setTimeout(function () { if (P === mi && P.tgt === it && P.lv === 1 && !P.busy && !ink.cell && !ink.cur) hint(false); }, MOVE_WAIT);
+    return;
+  }
+  // くり下がりは、することを順番に言葉で出す(①ひけないね → ②1減らす → ③10を書く → ④引く)
+  if (t.now) { P.lv = t.pre && !same ? 1 : 3; if (P.lv === 1) t.pre2 = t.preSrc; }
+  else if (P.M && t.id !== "go" && (t.ask || t.em !== undefined || t.gi !== undefined)) P.lv = 3; // 掛け算・割り算は、光らせるだけの段階をとばして すぐ計算をたずねる
+  else if (paused && t.em !== undefined) P.lv = 3;
+  else P.lv = same ? Math.min(3, P.lv + 1) : 1;
+  P.tgt = t; P.last = Date.now();
+  if (t.skip && P.lv === 3 && !P.told["skip" + t.gi]) {
+    var me = P, sk = { id: t.skip.cells[0], src: t.skip.cells.slice(1), text: t.skip.text, to: t.id };
+    P.told["skip" + t.gi] = 1; G.hints++; P.lv = 1; P.tgt = sk; P.sel = sk.id; say(sk.text, "hint"); draw();
+    setTimeout(function () { if (P === me && P.tgt === sk && P.lv === 1 && !P.busy && !ink.cell && !ink.cur) hint(false); }, MOVE_WAIT);
+    return;
+  }
+  if (t.ask && P.lv === 3) { G.hints++; P.q = ""; P.sel = "q"; sayAsk(); draw(); return; }
+  if (t.em !== undefined && P.lv === 3) { if (t.id !== "go") G.hints++; P.sel = t.at || t.id; sayStep(t); draw(); return; }
+  if (t.id !== "go") { if (!t.era) G.hints++; if (!t.pre2) P.sel = t.id; else if (t.stay) P.sel = t.stay; } // 光っている枠に そのまま書けるようにする
+  say(t.pre2 ? t.pre : P.lv === 3 || t.id === "go" ? t.text : P.lv === 2 ? "色のついた数字を 見てみよう" : "光っている枠を 考えてみよう", "hint");
+  draw();
+  if (t.pre2 && t.mv) moveOn(t);
+}
+setInterval(function () {
+  if (!P || P.busy || ink.cur || ink.cell || $("play").className.indexOf("active") < 0 || document.hidden) return;
+  if (P.lv < 3 && Date.now() - P.last > (P.lv || P.pause >= 0 || P.due || newLent() ? Math.max(5, set.sec / 2) : set.sec) * 1000) hint(false);
+}, 500);
+document.addEventListener("visibilitychange", function () { if (P) P.last = Date.now(); });
+
+// ===== 探検マップと森 =====
+// 森ごとに、課題の敵が1体ずつ現れる。ヒントなしで1問とけたら倒せる。
+// まちがい・ヒント・答えを見る・スキップのときは「しゅぎょうの世界」で同じ課題をヒントつきで練習し、もどって同じ敵にもう一度いどむ
+var FOREST = [
+  { op: "+", name: "たしざんの森", c: "#3f9a5f", d: "#2b7a46" },
+  { op: "-", name: "ひきざんの森", c: "#4a8fc7", d: "#2465a4" },
+  { op: "*", name: "かけざんの森", c: "#d9813f", d: "#a34a1c" },
+  { op: "/", name: "わりざんの森", c: "#9a72bd", d: "#74479b" }
+];
+var trip = {}; // 森ごとの進み { at: いまの敵, out: 脱出した, train: しゅぎょう中, again: 同じ敵に もう一度 }
+FOREST.forEach(function (f) { f.list = TASKS.filter(function (t) { return t.op === f.op; }); trip[f.op] = { at: 0, out: false, train: false, again: false }; });
+var here = null; // いま入っている森
+function battle() { return !!G && G.mode === "battle"; }
+// まだ まちがえていない戦い。まちがえたあとは しゅぎょうと同じように、赤い枠とヒントで さいごまで解ける
+function strict() { return battle() && !!P && !P.tried && !P.shown; }
+function tree(x, y, s, c, d) {
+  return '<g transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') scale(' + s.toFixed(2) + ')"><ellipse cx="0" cy="3" rx="20" ry="5" fill="rgba(60,40,10,.18)"/><rect x="-5" y="-16" width="10" height="19" rx="2" fill="#7a5230"/><path d="M0-78L22-44H-22Z" fill="' + c + '"/><path d="M0-60L27-20H-27Z" fill="' + c + '" stroke="' + d + '" stroke-width="2" stroke-linejoin="round"/><path d="M0-78L22-44H-22Z" fill="' + c + '" stroke="' + d + '" stroke-width="2" stroke-linejoin="round"/></g>';
+}
+function hero(x, y, s) {
+  return '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')"><g class="hop"><ellipse cx="0" cy="2" rx="15" ry="4" fill="rgba(60,40,10,.25)"/><path d="M-7-14V0M7-14V0" stroke="#33506b" stroke-width="7" stroke-linecap="round"/><rect x="-13" y="-36" width="26" height="25" rx="8" fill="#e2503c"/><path d="M13-28L24-44" stroke="#e2503c" stroke-width="6" stroke-linecap="round"/><path d="M24-36V-68" stroke="#7a5230" stroke-width="3"/><path d="M24-68L20-60H28Z" fill="#ffd24d"/><circle cx="0" cy="-49" r="15" fill="#ffdfc0"/><path d="M-17-52Q0-78 17-52Z" fill="#2f7d4f"/><path d="M-21-52H21" stroke="#2f7d4f" stroke-width="5" stroke-linecap="round"/><circle cx="-5" cy="-46" r="2" fill="#22332a"/><circle cx="6" cy="-46" r="2" fill="#22332a"/><path d="M-4-40Q0-37 5-40" stroke="#22332a" stroke-width="1.8" fill="none" stroke-linecap="round"/></g></g>';
+}
+// 課題ごとに 形・色・目の数がちがう敵。おなかに その森の記号
+function monster(i, op) {
+  var h = (i * 67 + { "+": 95, "-": 205, "*": 15, "/": 275 }[op]) % 360, c = "hsl(" + h + ",58%,58%)", d = "hsl(" + h + ",50%,34%)", s = '<svg viewBox="0 0 200 200" class="mon">', k = i % 4, e = i % 3, y = 82;
+  var body = ["M30 170Q18 60 100 52Q182 60 170 170Q150 182 134 168Q118 184 100 170Q82 184 66 168Q50 182 30 170Z", "M100 40L120 62L148 52L150 82L180 92L164 118L178 146L146 152L136 180H64L54 152L22 146L36 118L20 92L50 82L52 52L80 62Z", "M100 50C160 50 178 100 172 138C168 172 140 180 100 180C60 180 32 172 28 138C22 100 40 50 100 50Z", "M100 46C140 46 150 78 152 104C182 120 178 178 100 178C22 178 18 120 48 104C50 78 60 46 100 46Z"][k];
+  var ears = ['<path d="M56 74L44 28L84 58ZM144 74L156 28L116 58Z"/>', '<path d="M100 44V18M100 18L88 8M100 18L112 8" stroke-width="7" fill="none"/>', '<circle cx="48" cy="54" r="19"/><circle cx="152" cy="54" r="19"/>', '<path d="M72 58Q50 40 58 14Q74 30 88 50ZM128 58Q150 40 142 14Q126 30 112 50Z"/>'][k];
+  function eye(x, r) { return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="#fff" stroke="' + d + '" stroke-width="3"/><circle cx="' + (x + 2) + '" cy="' + (y + 3) + '" r="' + r * 0.48 + '" fill="#22332a"/>'; }
+  s += '<ellipse cx="100" cy="184" rx="66" ry="9" fill="rgba(20,30,10,.25)"/><g fill="' + c + '" stroke="' + d + '" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">' + ears + '<path d="' + body + '"/></g>';
+  s += e === 0 ? eye(76, 15) + eye(124, 15) : e === 1 ? eye(100, 23) : eye(64, 12) + eye(100, 15) + eye(136, 12);
+  if (e !== 1) s += '<path d="M56 60L86 68M144 60L114 68" stroke="' + d + '" stroke-width="5" stroke-linecap="round"/>';
+  s += '<path d="M72 112Q100 128 128 112Q124 134 100 134Q76 134 72 112Z" fill="#5a1f24"/><path d="M82 116L88 127L94 119ZM106 119L112 127L118 116Z" fill="#fff"/>';
+  s += '<circle cx="100" cy="156" r="16" fill="#fff" opacity=".92"/><text x="100" y="164" text-anchor="middle" font-size="25" font-weight="bold" font-family="Arial" fill="' + d + '">' + { "+": "+", "-": "−", "*": "×", "/": "÷" }[op] + "</text>";
+  return s + "</svg>";
+}
+function curve(p) { // 点をなめらかにつなぐ
+  var s = "M" + p[0], i, a, b, c, d;
+  for (i = 0; i < p.length - 1; i++) { a = p[i - 1] || p[i]; b = p[i]; c = p[i + 1]; d = p[i + 2] || c; s += "C" + [b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6, c[0], c[1]].map(function (z) { return z.toFixed(1); }).join(" "); }
+  return s;
+}
+// 手前の森を だっしゅつするまで、つぎの森には入れない
+function locked(n) { return n > 0 && !trip[FOREST[n - 1].op].out; }
+function escaped() { return FOREST.filter(function (f) { return trip[f.op].out; }).length; }
+function drawMap() {
+  var box = $("mapBox"), vw = Math.min(window.innerWidth - 24, 1100), vh = Math.max(360, window.innerHeight - 156), wide = vw > vh, s = Math.min(vw / (wide ? 900 : 700), vh / (wide ? 520 : 760)), h, i;
+  var at = wide ? [[9, 80], [25, 45], [44, 80], [62, 42], [80, 78], [91, 30]] : [[15, 91], [32, 76], [70, 62], [30, 47], [70, 34], [32, 20]];
+  var p = at.map(function (z) { return [z[0] * vw / 100, z[1] * vh / 100]; }), all = escaped() === 4, cur = 0;
+  for (i = 0; i < 4 && !cur; i++) if (!trip[FOREST[i].op].out && (trip[FOREST[i].op].at || trip[FOREST[i].op].train)) cur = i + 1; // とちゅうの森にいる
+  for (i = 0; i < 4 && !cur; i++) if (!trip[FOREST[i].op].out) cur = i ? i + 1 : 0.001;
+  if (all) cur = 5; cur = Math.floor(cur);
+  h = '<svg width="' + vw + '" height="' + vh + '" viewBox="0 0 ' + vw + ' ' + vh + '" aria-hidden="true"><rect width="' + vw + '" height="' + vh + '" rx="18" fill="#f4e4b9"/><rect x="9" y="9" width="' + (vw - 18) + '" height="' + (vh - 18) + '" rx="12" fill="none" stroke="#b98f4f" stroke-width="2.5" stroke-dasharray="2 7" stroke-linecap="round"/>';
+  // 湖・山・方位
+  function g(x, y, k, z) { return '<g transform="translate(' + x * vw / 100 + ' ' + y * vh / 100 + ') scale(' + s * k + ')">' + z + '</g>'; }
+  var lake = '<path d="M-70 0C-70-34-20-44 14-36C56-46 86-18 74 8C70 34 20 40-14 32C-46 40-72 24-70 0Z" fill="#9fd0df" stroke="#6ea9bd" stroke-width="3"/><path d="M-36-6Q-26-14-16-6T4-6M8 14Q18 6 28 14T48 14" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>';
+  var mt = '<path d="M-70 30L-26-42L4 8L26-22L66 30Z" fill="#cdb285" stroke="#94744a" stroke-width="3" stroke-linejoin="round"/><path d="M-26-42L-40-19L-28-24L-20-14L-11-17Z" fill="#fff"/>';
+  var comp = '<circle r="30" fill="none" stroke="#94744a" stroke-width="2.5"/><path d="M0-40L9 0L0 40L-9 0Z" fill="#fff" stroke="#94744a" stroke-width="2"/><path d="M0-40L9 0H-9Z" fill="#c4452f"/>';
+  h += wide ? g(45, 26, 1, lake) + g(8, 24, .95, mt) + g(62, 88, .8, mt) + g(76, 17, .8, comp) : g(17, 61, .85, lake) + g(82, 84, 1, mt) + g(62, 12, .85, mt) + g(88, 9, .8, comp);
+  h += '<path d="' + curve(p) + '" fill="none" stroke="#d3b67c" stroke-width="' + 16 * s + '" stroke-linecap="round"/><path d="' + curve(p) + '" fill="none" stroke="#8a5a2b" stroke-width="' + 5 * s + '" stroke-dasharray="' + 2 * s + ' ' + 13 * s + '" stroke-linecap="round"/>';
+  // スタートの小屋
+  h += '<g transform="translate(' + p[0] + ') scale(' + s + ')"><path d="M-26-4V-34H26V-4Z" fill="#fff3d6" stroke="#7a5230" stroke-width="3"/><path d="M-36-32L0-64L36-32Z" fill="#c4452f" stroke="#7a2a1c" stroke-width="3" stroke-linejoin="round"/><rect x="-8" y="-24" width="16" height="20" fill="#7a5230"/></g>';
+  // 森
+  FOREST.forEach(function (f, n) {
+    var q = p[n + 1]; [[-62, -26, .85], [-22, -40, 1], [24, -38, .95], [64, -24, .85], [-82, 2, .85], [-42, -4, 1.05], [2, -8, 1.15], [46, -4, 1.05], [84, 2, .8]].forEach(function (z) { h += tree(q[0] + z[0] * s, q[1] + z[1] * s, z[2] * s, locked(n) ? "#b9b4a4" : f.c, locked(n) ? "#8f8a7a" : f.d); });
+  });
+  // ゴールの城
+  h += '<g transform="translate(' + p[5] + ') scale(' + 1.15 * s + ')" opacity="' + (all ? 1 : .55) + '"><path d="M-44 4V-44H-32V-34H-22V-44H-10V-34H10V-44H22V-34H32V-44H44V4Z" fill="#e9e2d2" stroke="#6d6353" stroke-width="3" stroke-linejoin="round"/><path d="M-14-34V-74H14V-34" fill="#e9e2d2" stroke="#6d6353" stroke-width="3"/><path d="M-20-72L0-100L20-72Z" fill="#dba520" stroke="#8a6410" stroke-width="3" stroke-linejoin="round"/><path d="M-11 4V-16Q0-30 11-16V4Z" fill="#6d6353"/><path d="M0-100V-122L22-114L0-107" fill="#c4452f" stroke="#7a2a1c" stroke-width="2"/></g>';
+  h += hero((cur === 0 ? p[0][0] + 52 * s : cur === 5 ? p[5][0] - 66 * s : p[cur][0] - 104 * s).toFixed(1), (p[cur][1] + (cur === 5 ? 6 : cur ? 20 : 8) * s).toFixed(1), (1.05 * s).toFixed(2)) + "</svg>";
+  function pin(x, y, cls, t) { return '<div class="pin ' + cls + '" style="left:' + x + 'px;top:' + y + 'px">' + t + '</div>'; }
+  h += pin(p[0][0], p[0][1] + 4 * s, "", "スタート");
+  FOREST.forEach(function (f, n) {
+    var z = trip[f.op], N = f.list.length, q = p[n + 1], w = 218 * s, H = 118 * s;
+    h += '<button class="spot' + (locked(n) ? " lock" : "") + '" data-f="' + n + '" style="left:' + (q[0] - w / 2) + 'px;top:' + (q[1] - H) + 'px;width:' + w + 'px;height:' + (H + 4 * s + (vw < 600 ? 42 : 58)) + 'px"><span class="lb" style="border-color:' + f.d + '">' + (z.out ? "⭐ " : locked(n) ? "🔒 " : "") + R(f.name) + '<small>' + R(z.out ? "だっしゅつ!" : locked(n) ? "まだ 入れないよ" : z.at ? "敵 " + z.at + " / " + N + " 倒した" : "敵 " + N + "ひき") + '</small></span></button>';
+  });
+  h += '<button class="spot" id="bGoal" style="left:' + (p[5][0] - 60 * s) + 'px;top:' + (p[5][1] - 130 * s) + 'px;width:' + 120 * s + 'px;height:' + (136 * s + (vw < 600 ? 24 : 32)) + 'px"><span class="lb" style="border-color:#8a6410">ゴール</span></button>';
+  box.style.width = vw + "px"; box.style.height = vh + "px"; box.innerHTML = h;
+  Array.prototype.forEach.call(box.querySelectorAll("[data-f]"), function (b) { b.onclick = function () { var n = +b.getAttribute("data-f"); if (locked(n)) note("🔒 " + FOREST[n - 1].name + "を だっしゅつすると 入れるよ"); else enter(FOREST[n]); }; });
+  $("bGoal").onclick = function () { if (escaped() === 4) scene("goal"); else note("🔒 わりざんの森を だっしゅつすると、お城に 入れるよ"); };
+}
+function note(t) { $("mapNote").innerHTML = R(t); }
+function map() { here = null; sync(); show("map"); $("who").innerHTML = user ? R(label(user)) : ""; saveNote(); note(escaped() === 4 ? "ぜんぶの森を だっしゅつしたね! ゴールの お城へ 行こう" : FOREST[escaped()].name + "へ 行こう。森を おしてね"); drawMap(); }
+function enter(f) { here = f; var z = trip[f.op]; scene(z.train ? "warp" : z.at >= f.list.length ? "out" : "meet"); }
+// 森の中の1場面  meet:敵が現れた  win:倒した  warp:しゅぎょうの世界へ  back:もどってきた  out:脱出  goal:ゴール
+function scene(k) {
+  var f = here, z = f && trip[f.op], t = f && f.list[Math.min(z.at, f.list.length - 1)], N = f ? f.list.length : 0, w = window.innerWidth, H = window.innerHeight, s = Math.min(w, H) / 420, h, i, head, text, main, go, sub = "地図へ もどる", sky, c, d;
+  sky = k === "warp" ? ["#2a1f55", "#4c3a8c"] : k === "goal" ? ["#bfe3f2", "#fdf3cf"] : ["#cfe8d4", "#eef5df"]; c = k === "warp" ? "#5d4a9e" : f ? f.c : "#3f9a5f"; d = k === "warp" ? "#38296e" : f ? f.d : "#2b7a46";
+  h = '<svg width="' + w + '" height="' + H + '" aria-hidden="true"><defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + sky[0] + '"/><stop offset="1" stop-color="' + sky[1] + '"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#sk)"/>';
+  if (k === "warp") for (i = 1; i < 8; i++) h += '<circle cx="' + w / 2 + '" cy="' + H * 0.42 + '" r="' + i * 46 * s + '" fill="none" stroke="#a894ec" stroke-opacity="' + (0.5 - i * 0.055).toFixed(2) + '" stroke-width="' + 9 * s + '" stroke-dasharray="' + (30 + i * 16) * s + ' ' + 24 * s + '"/>';
+  h += '<path d="M0 ' + H * 0.62 + 'Q' + w / 2 + ' ' + H * 0.55 + ' ' + w + ' ' + H * 0.62 + 'V' + H + 'H0Z" fill="' + (k === "warp" ? "#33265f" : "#b9d6a0") + '"/>';
+  [.02, .13, .87, .98].forEach(function (x, n) { h += tree(x * w, H * (n % 3 ? 0.6 : 0.68), 1.7 * s, c, d); }); [-.01, 1.01].forEach(function (x) { h += tree(x * w, H * 0.86, 2.3 * s, c, d); });
+  h += "</svg>";
+  var last = f ? f.list[z.at - 1] : null;
+  if (k === "meet") { head = z.again ? "もう一度 " + (z.at + 1) + "ひき目の 敵が 現れた!" : (z.at + 1) + "ひき目の 敵が 現れた!"; text = "「" + t.name + "」の 敵だ。\nヒントなしで 1回で とけたら 倒せるよ"; go = "たたかう"; main = fight; }
+  if (k === "win") { head = "敵を 倒した! ⭕"; text = z.at < N ? "森の おくへ すすもう。のこり " + (N - z.at) + "ひき" : "さいごの 敵を 倒したよ!"; go = z.at < N ? "先へ すすむ" : "森を だっしゅつする"; main = function () { scene(z.at < N ? "meet" : "out"); }; }
+  if (k === "warp") { head = "しゅぎょうの 世界へ とばされた!"; text = "「" + t.name + "」を " + set.q + "問 練習しよう。\nここでは ヒントを 使って いいよ"; go = "しゅぎょうを はじめる"; main = function () { start(t, "train"); }; }
+  if (k === "out") { z.out = true; head = f.name + " だっしゅつ! 🎉"; text = N + "ひきの 敵を ぜんぶ 倒したよ!"; go = "地図へ すすむ"; main = map; sub = "この森を はじめから"; }
+  if (k === "goal") { head = "🏆 ゴール! 🏆"; text = "4つの森を ぜんぶ だっしゅつしたよ!\nひっさんの たつじんだ!"; go = "地図へ もどる"; main = map; sub = ""; }
+  var pic = k === "goal" || k === "out" ? '<svg viewBox="-60 -84 120 96" class="mon">' + hero(0, 0, 1) + "</svg>" : k === "warp" ? '<svg viewBox="-60 -84 120 96" class="mon spin">' + hero(0, 0, 1) + "</svg>" : k === "win" ? monster(z.at - 1, f.op) : monster(z.at, f.op), dots = "";
+  if (f && k !== "warp") for (i = 0; i < N; i++) dots += '<i class="' + (i < z.at ? "ok" : i === z.at ? "now" : "") + '">' + (i < z.at ? "✓" : i + 1) + "</i>";
+  $("sceneBg").innerHTML = h;
+  $("sceneIn").innerHTML = (f && k !== "warp" ? '<div class="fname">' + R(f.name) + "</div>" : "") + '<div class="dots">' + dots + '</div><div class="pic ' + k + '">' + pic + '</div><div class="talk"><b>' + R(head) + "</b><br>" + R(text) + '</div><button class="big" id="bGo">' + R(go) + "</button>" + (sub ? '<button class="big sub" id="bSub">' + R(sub) + "</button>" : "");
+  $("bGo").onclick = main;
+  if (sub) $("bSub").onclick = k === "out" ? function () { z.at = 0; z.again = false; z.redo = (z.redo || 0) + 1; scene("meet"); } : map;
+  save(); show("scene"); $("scene").setAttribute("data-k", k); view = k;
+}
+var view = "";
+function fight() { start(here.list[trip[here.op].at], "battle"); }
+function beaten() { var z = trip[here.op]; z.at++; z.again = false; P = null; G = null; scene("win"); }
+// 戦いで まちがえた・答えを見た時点で しゅぎょう行きを記録する。やめる・ログアウト・画面をとじる では さけられない
+function owe() { if (battle()) { trip[here.op].train = true; save(); } }
+function warp() { trip[here.op].train = true; P = null; G = null; scene("warp"); }
+// ===== ログインと記録 =====
+// 児童ごとの記録 { trip, cleared, stat, at }。まず この端末(localStorage)へ。claude.ai で開いたときは db にも置き、ほかの端末でも続きができる
+var K_REC = "hissan_records_v1", K_SET = "hissan_settings_v1", K_LAST = "hissan_last_user", K_PIN = "hissan_teacher_v1";
+var user = null, stamp = 0, stat = {}, pk = { y: 0, c: 0, n: 0 }, lsOk = true, db = null, dbOk = false, busy = false, again = false;
+function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+function put(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { lsOk = false; } }
+function obj(x) { return x && typeof x === "object" && !Array.isArray(x) ? x : {}; }
+function int(x, hi) { x = Math.floor(Number(x)); return x > 0 ? Math.min(x, hi) : 0; }
+function label(u) { var p = u.split("-"); return p[0] + "年" + p[1] + "組 " + p[2] + "番"; }
+// こわれた記録や知らない課題は取りのぞき、いつも同じ形にする
+function clean(d) {
+  var o = { trip: {}, cleared: {}, stat: {}, at: Number(obj(d).at) || 0 }; d = obj(d);
+  FOREST.forEach(function (f) { var z = obj(obj(d.trip)[f.op]); o.trip[f.op] = { at: int(z.at, f.list.length), out: z.out === true, train: z.train === true, again: z.again === true, redo: int(z.redo, 1e6) }; });
+  TASKS.forEach(function (t) {
+    var c = int(obj(d.cleared)[t.id], 2), s = obj(obj(d.stat)[t.id]), n = int(s.n, 1e6);
+    if (c) o.cleared[t.id] = c; if (n) o.stat[t.id] = { n: n, g: int(s.g, n), h: int(s.h, n) };
+  });
+  return o;
+}
+// 2つの端末の記録を合わせる。どちらの進みも消さない
+function merge(a, b) {
+  var o = clean(a), w = clean(b);
+  FOREST.forEach(function (f) {
+    var x = o.trip[f.op], y = w.trip[f.op], out = x.out || y.out;
+    if (y.redo > x.redo || y.redo === x.redo && (y.at > x.at || y.at === x.at && w.at > o.at)) o.trip[f.op] = y;
+    o.trip[f.op].out = out;
+  });
+  TASKS.forEach(function (t) {
+    var i = t.id, c = Math.max(o.cleared[i] || 0, w.cleared[i] || 0); if (c) o.cleared[i] = c;
+    if (w.stat[i] && (!o.stat[i] || w.stat[i].n > o.stat[i].n)) o.stat[i] = w.stat[i];
+  });
+  o.at = Math.max(o.at, w.at); return o;
+}
+function same(a, b) { a = clean(a); b = clean(b); a.at = b.at = 0; return JSON.stringify(a) === JSON.stringify(b); }
+function live(at) { return clean({ trip: trip, cleared: cleared, stat: stat, at: at }); }
+function use(d) { d = clean(d); FOREST.forEach(function (f) { trip[f.op] = d.trip[f.op]; }); cleared = d.cleared; stat = d.stat; }
+function local(u, d) { var all = obj(read(K_REC)); if (d) { all[u] = d; put(K_REC, all); } return all[u]; }
+function save() {
+  if (!user) return;
+  var old = local(user), d = live(Date.now());
+  if (old && same(old, d)) return;
+  stamp = d.at;
+  local(user, d); sync();
+}
+function onMap() { return $("map").className.indexOf("active") > 0; }
+// db の記録と合わせて、ちがうときだけ書く。いちどに1つずつ
+function sync() {
+  if (!db || !user) return;
+  if (busy) { again = true; return; }
+  busy = true; var u = user, ref;
+  function end(ok) { busy = false; dbOk = ok; if (onMap()) saveNote(); if (again) { again = false; sync(); } }
+  try { ref = db.doc("pupils/" + u); } catch (e) { end(false); return; }
+  ref.get().then(function (s) {
+    if (!s.exists && s.metadata && s.metadata.fromCache) return false; // まだ本当の中身がわからない
+    var far = s.exists ? s.data() : null, mine = u === user ? live(stamp) : clean(local(u)), all = merge(mine, far);
+    if (u === user && onMap() && !same(all, live(0))) { use(all); stamp = all.at; local(u, all); map(); }
+    else if (u !== user) local(u, all);
+    return far && same(far, all) ? true : ref.set(all).then(function () { return true; });
+  }).then(end, function () { end(false); });
+}
+function saveNote() {
+  $("saveNote").innerHTML = R(!user ? "" : dbOk ? "記録は 自動で 保存されます。つぎも 同じ番号で 続きから できるよ" : lsOk ? "記録は この端末に 自動で 保存されます。つぎも 同じ番号で 続きから できるよ" : "この端末では 記録を 保存できません。画面をとじると 消えます");
+}
+function login() {
+  user = null; use(null); G = null; P = null;
+  var last = read(K_LAST); last = typeof last === "string" && /^\d+-\d+-\d+$/.test(last) ? last : "";
+  $("lgQuick").style.display = last ? "" : "none";
+  if (last) { $("bQuick").innerHTML = R(label(last) + " で はじめる"); $("bQuick").onclick = function () { begin(last); }; var a = last.split("-"); pk = { y: +a[0], c: +a[1] <= set.cls ? +a[1] : 0, n: 0 }; }
+  $("lgErr").innerHTML = ""; $("lgForm").style.display = ""; $("lgAsk").style.display = "none";
+  $("lgNote").innerHTML = lsOk ? "" : R("この端末では 記録を 保存できないかもしれません");
+  picks(); show("login");
+}
+function picks() {
+  [["pkY", "y", 6], ["pkC", "c", set.cls], ["pkN", "n", set.no]].forEach(function (g) {
+    var h = "", i; for (i = 1; i <= g[2]; i++) h += '<button data-v="' + i + '"' + (pk[g[1]] === i ? ' class="sel"' : "") + ">" + i + "</button>";
+    $(g[0]).innerHTML = h; $(g[0]).className = $(g[0]).className.replace(" need", "");
+    $(g[0]).onclick = function (e) { var v = +e.target.getAttribute("data-v"); if (v) { pk[g[1]] = v; $("lgErr").innerHTML = ""; picks(); } };
+  });
+  var ok = pk.y && pk.c && pk.n; $("bLogin").className = "big" + (ok ? "" : " dim");
+  $("bLogin").innerHTML = R(ok ? label(pk.y + "-" + pk.c + "-" + pk.n) + " で ログイン" : "ログイン");
+}
+$("bLogin").onclick = function () {
+  var m = [["y", "年", "pkY"], ["c", "組", "pkC"], ["n", "番号", "pkN"]].filter(function (g) { return !pk[g[0]]; });
+  if (m.length) { m.forEach(function (g) { $(g[2]).className += " need"; }); $("lgErr").innerHTML = R(m.map(function (g) { return g[1]; }).join("と ") + "を えらんでね"); return; }
+  var u = pk.y + "-" + pk.c + "-" + pk.n; $("lgWho").innerHTML = R(label(u) + " で いいですか?");
+  $("lgForm").style.display = "none"; $("lgAsk").style.display = ""; $("bYes").onclick = function () { begin(u); }; window.scrollTo(0, 0);
+};
+$("bNo").onclick = function () { $("lgForm").style.display = ""; $("lgAsk").style.display = "none"; };
+function begin(u) { var d = local(u); use(d); stamp = clean(d).at; user = u; put(K_LAST, u); map(); if (d && FOREST.some(function (f) { return trip[f.op].at; }) && escaped() < 4) note("おかえり! 続きから はじめよう。" + FOREST[escaped()].name + "へ 行こう"); }
+$("bOut").onclick = function () { save(); login(); };
+// ===== 成績 =====
+function score(u, d) { // 自分の成績。先生が一覧から見るときは、その児童の記録を受け取る
+  d = d || { trip: trip, cleared: cleared, stat: stat };
+  var n = 0, g = 0, k = 0, h = "";
+  FOREST.forEach(function (f) {
+    var z = d.trip[f.op], won = z.out ? f.list.length : z.at; k += won;
+    h += '<div class="card"><h2 style="margin:0 0 6px;color:' + f.d + '">' + R(f.name + (z.out ? " ⭐" : "")) + "</h2>" + f.list.map(function (t, i) {
+      var s = d.stat[t.id], c = d.cleared[t.id]; if (s) { n += s.n; g += s.g; }
+      return '<div class="sr' + (s ? "" : " no") + '"><span class="nm">' + R(t.name) + '</span><span class="mk">' + (i < won ? "⚔️" + R("倒した") : "") + (c ? (i < won ? "<br>" : "") + (c === 2 ? "👑 " : "") + "クリア" : "") + '</span><span class="rs">' + R(s ? s.n + "問中 " + s.g + "問 せいかい" + (s.h ? "\nヒント " + s.h + "問" : "") : "まだ") + "</span></div>";
+    }).join("") + "</div>";
+  });
+  $("scHead").innerHTML = R(label(u) + "の " + "成績");
+  $("scBody").innerHTML = '<div class="sums"><div><b>' + n + "</b>" + R("といた問題") + "</div><div><b>" + (n ? Math.round(g * 100 / n) + "%" : "−") + "</b>" + R("せいかい") + "</div><div><b>" + k + " / " + TASKS.length + "</b>" + R("倒した敵") + '</div></div><p class="note">' + R("「せいかい」は、ヒントなしで 1回で できた問題の 数です") + "</p>" + h;
+  $("bScBack").innerHTML = R(user ? "地図へ もどる" : "一覧へ もどる"); $("bScBack").onclick = user ? map : teach;
+  show("score");
+}
+$("bScore").onclick = function () { score(user); };
+// ===== 先生用: 達成の一覧 =====
+var tc = { all: {}, cls: "", from: "" };
+function mix(t) { var h = 5381, i; for (i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return "h" + h; } // 児童の のぞき見よけ。強い鍵ではない
+$("bTeach").onclick = function () { if (read(K_PIN)) { $("lkIn").value = ""; $("lkErr").innerHTML = ""; show("lock"); } else teach(); };
+$("bUnlock").onclick = function () { if (mix($("lkIn").value.trim()) === read(K_PIN)) teach(); else { $("lkErr").innerHTML = R("暗証番号が ちがいます"); $("lkIn").value = ""; } };
+$("lkIn").onkeydown = function (e) { if (e.key === "Enter") $("bUnlock").onclick(); };
+$("bLkBack").onclick = $("bTcBack").onclick = login;
+$("bPc").onclick = function () {
+  var v = $("pcIn").value.trim(); $("pcIn").value = "";
+  if (v && v.length < 4) { $("pcNow").innerHTML = R("4文字以上に してください"); return; }
+  put(K_PIN, v ? mix(v) : null); pinNote(v ? "暗証番号を 決めました。" : "暗証番号を なしに しました。");
+};
+function pinNote(t) { $("pcNow").innerHTML = R((t || "") + (read(K_PIN) ? "いまは 暗証番号が あります。空のまま おすと、なしに できます" : "いまは 暗証番号が なく、だれでも この一覧を 見られます") + "。この端末だけの 設定です"); }
+function teach() {
+  var me = obj(read(K_REC)), u; tc.all = {};
+  for (u in me) if (/^\d+-\d+-\d+$/.test(u)) tc.all[u] = clean(me[u]);
+  tc.from = db ? "ほかの端末の記録を 読みこんでいます…" : "この端末に ある 記録だけを 表示しています"; pinNote(); table(); show("teach");
+  if (!db) return;
+  db.collection("pupils").limit(1000).get().then(function (q) {
+    q.docs.forEach(function (s) { if (/^\d+-\d+-\d+$/.test(s.id)) tc.all[s.id] = tc.all[s.id] ? merge(tc.all[s.id], s.data()) : clean(s.data()); });
+    tc.from = q.metadata && q.metadata.fromCache ? "ほかの端末の 最新の記録は まだ 読みこめていません" : "ほかの端末の記録も あわせて 表示しています"; table();
+  }, function () { tc.from = "ほかの端末の記録を 読みこめませんでした。この端末に ある 記録だけを 表示しています"; table(); });
+}
+function table() {
+  var us = Object.keys(tc.all), cl = {}, list, h, no = [], i, two = function (x) { return (x < 10 ? "0" : "") + x; };
+  function num3(u) { var a = u.split("-"); return a[0] * 1e6 + a[1] * 1e3 + +a[2]; }
+  us.sort(function (a, b) { return num3(a) - num3(b); }).forEach(function (u) { cl[u.replace(/-\d+$/, "")] = 1; }); cl = Object.keys(cl);
+  if (cl.indexOf(tc.cls) < 0) { var l = String(read(K_LAST)).replace(/-\d+$/, ""); tc.cls = cl.indexOf(l) >= 0 ? l : cl[0] || ""; }
+  $("tcCls").innerHTML = cl.length ? cl.map(function (c) { var a = c.split("-"); return '<button data-c="' + c + '"' + (c === tc.cls ? "" : ' class="sub"') + ">" + R(a[0] + "年" + a[1] + "組") + "</button>"; }).join("") : R("まだ 記録が ありません");
+  list = us.filter(function (u) { return u.replace(/-\d+$/, "") === tc.cls; });
+  h = "<tr><th>" + R("番号") + "</th>" + FOREST.map(function (f) { return '<th style="color:' + f.d + '">' + R(f.name.replace("の森", "")) + "</th>"; }).join("") + "<th>" + ["倒した敵", "といた問題", "せいかい", "さいごの日"].map(R).join("</th><th>") + "</th></tr>";
+  list.forEach(function (u) {
+    var d = tc.all[u], k = 0, n = 0, g = 0, t = d.at ? new Date(d.at) : null, x;
+    for (x in d.stat) { n += d.stat[x].n; g += d.stat[x].g; }
+    h += '<tr data-u="' + u + '"><td class="no">' + u.split("-")[2] + "</td>" + FOREST.map(function (f) {
+      var z = d.trip[f.op], N = f.list.length, w = z.out ? N : z.at; k += w;
+      return "<td>" + (z.out ? "⭐" : w + " / " + N) + '<span class="bar"><i style="width:' + w * 100 / N + "%;background:" + f.c + '"></i></span></td>';
+    }).join("") + "<td><b>" + k + "</b> / " + TASKS.length + "</td><td>" + n + "</td><td>" + (n ? Math.round(g * 100 / n) + "%" : "−") + "</td><td>" + (t ? t.getMonth() + 1 + "/" + t.getDate() + " " + t.getHours() + ":" + two(t.getMinutes()) : "−") + "</td></tr>";
+  });
+  $("tcTab").innerHTML = list.length ? h : "";
+  for (i = 1; i <= set.no; i++) if (!tc.all[tc.cls + "-" + i]) no.push(i);
+  $("tcNo").innerHTML = R(list.length ? "番号の行を おすと、課題ごとの 成績が 見られます。⭐は 森を だっしゅつした しるし" + (no.length ? "\nまだ 記録が ない 番号: " + no.join("、") : "") : "");
+  $("tcNote").innerHTML = R(tc.from);
+}
+$("tcCls").onclick = function (e) { var b = e.target.closest("[data-c]"); if (b) { tc.cls = b.getAttribute("data-c"); table(); } };
+$("tcTab").onclick = function (e) { var b = e.target.closest("[data-u]"); if (b) score(b.getAttribute("data-u"), tc.all[b.getAttribute("data-u")]); };
+// ===== 答え合わせ =====
+function advance() {
+  // 1問おわるごとに成績へ  n:といた問題 g:ヒントなしで1回でせいかい h:ヒントを使った問題
+  var c = stat[G.t.id] || (stat[G.t.id] = { n: 0, g: 0, h: 0 }), hint = G.hints > G.h0;
+  c.n++; if (hint) c.h++; if (!hint && !P.tried && !P.shown && !P.skipped) c.g++;
+  if (battle()) { if (P.tried || P.skipped || G.seen) warp(); else beaten(); return; }
+  save(); G.i++; if (G.i < G.list.length) next(); else finish(); }
+// スキップ・こたえは? は、おしまちがいを防ぐため 2回おしたら実行する
+function give(k, sure) {
+  if (strict() && !sure) { // たたかいの とちゅうで助けを使うと、しゅぎょうの世界へ
+    P.sure = k; P.lv = 0; P.tgt = null; draw();
+    say("「" + k + "」を 使うと、しゅぎょうの 世界へ とばされるよ。\nそれでもよければ、もういちど おしてね", "hint"); return;
+  }
+  if (k === "ヒント") { G.hints++; P.skipped = true; advance(); return; }
+  if (!sure) {
+    P.sure = k; P.lv = 0; P.tgt = null; draw();
+    say(k === "スキップ" ? "この問題を とばす?\nとばすときは もういちど「この問題をスキップ」を おしてね" : "答えを 見る?\n見るときは もういちど「こたえは?」を おしてね", "hint"); return;
+  }
+  if (k === "スキップ") { G.skip++; P.skipped = true; advance(); return; }
+  G.seen++; owe(); showAnswer();
+}
+// 答えと、とちゅうの小さい枠・斜線を全部うめて見せる
+function showAnswer() {
+  var i, g = 0, t, n, c; P.warn = null; P.v = {}; P.x = {}; P.bad = {}; P.lv = 0; P.tgt = null;
+  if (P.M) {
+    for (i in P.M.tries) { P.tr[i] = P.M.tries[i].q; } if (P.M.div) remodel(-1);
+    P.M.steps.forEach(function (s) { s.w.forEach(function (w) { if (w.id.charAt(0) !== "m" || w.val !== "0" || P.M.cells[w.id].ok.indexOf("") < 0) P.v[w.id] = w.val; if (w.x) P.x[w.x] = 1; }); });
+    P.shown = P.busy = true; P.sel = null; draw(); say("答えは " + P.M.say + " だよ。\nよく 見たら「つぎへ」を おしてね", "hint"); return;
+  }
+  if (P.op === "+") { c = addC(P.a, P.b); for (i = 0; i < P.n - 1; i++) { P.asked[i] = 1; if (c[i]) P.v["h" + (i + 1)] = "1"; } }
+  while ((t = target()).id !== "go" && g++ < 60) {
+    n = t.id.charAt(1);
+    if (t.id.charAt(0) === "r") { P.v[t.id] = want(Number(n)); continue; }
+    P.v[t.id] = t.val; if (t.val !== "10" || dg(P.a, Number(n)) === 0 && Number(n) > 0) P.x[(t.id.charAt(0) === "k" ? "h" : "a") + n] = 1;
+  }
+  if (P.op === "-") for (i = String(P.ans).length; i < P.n; i++) delete P.v["r" + i]; // 答えの左の0は見せない
+  P.shown = P.busy = true; P.sel = null; draw(); say("答えは " + P.ans + " だよ。\nよく 見たら「つぎへ」を おしてね", "hint");
+}
+function right() {
+  if (!P.tried) G.good++;
+  P.busy = true; P.lv = 0; P.tgt = null; P.sel = null; draw(); say("せいかい! ⭕" + (P.op === "-" && P.v["r" + String(P.ans).length] === "0" ? "\n答えは " + P.ans + "だね" : "") + (battle() && P.tried ? "\nしゅぎょうの 世界で、もうすこし 練習しよう" : ""), "ok");
+  var me = G; setTimeout(function () { if (G === me) advance(); }, battle() && P.tried ? 2200 : 1100);
+}
+// 掛け算は答えの行、割り算は商と さいごのあまりを見る
+function answerM() {
+  var f = P.M.fin, lack = f.filter(function (z) { return P.M.cells[z].ok.indexOf("") < 0 && !P.v[z]; }), ng = f.filter(function (z) { var o = P.M.div && z.charAt(0) === "q" && P.M.tries[z.slice(1)]; return !satC(z) || (o && P.v[z] !== String(o.q)); });
+  if (lack.length) { say(P.M.div && lack.every(function (z) { return z.charAt(0) === "m"; }) ? "あまりの枠が まだ 空いているよ。あまりがないときは 0を書こう" : "まだ 書いていない枠が あるよ", ""); return; }
+  if (!ng.length) { var era = forgot(); if (era) { warnEra(era); draw(); return; } if (lent()[0]) { warnLent(lent()[0]); draw(); return; } right(); return; }
+  P.tried = true; owe(); P.lv = 0; P.tgt = null; ng.forEach(function (z) { P.bad[z] = 1; });
+  P.sel = firstBad(); say("おしい! 赤い枠を なおしてみよう", "ng"); draw();
+}
+function answer() {
+  if (P.M) return answerM();
+  var s = "", i, seen = false, gap = false;
+  for (i = P.n - 1; i >= 0; i--) { var v = P.v["r" + i] || ""; if (v) seen = true; else if (seen) gap = true; s += v; }
+  if (!seen || gap) { say("まだ 書いていない枠が あるよ", ""); return; }
+  if (P.op === "-" && s.length < String(P.ans).length) { // 答えの左の0は、書いても書かなくてもよい
+    say("まだ 書いていない枠が あるよ", ""); return; }
+  if (P.op === "+" && s.length > 1 && s.charAt(0) === "0") { say("答えの左の0は 書かなくていいよ。「数字を消す」で 消してね", ""); return; }
+  if (Number(s) === P.ans) {
+    if (lent()[0]) { warnLent(lent()[0]); draw(); return; }
+    right();
+    return;
+  }
+  P.tried = true; owe(); P.lv = 0; P.tgt = null;
+  for (i = 0; i < P.n; i++) if ((P.v["r" + i] || "") !== want(i) && (P.v["r" + i] || i < String(P.ans).length)) P.bad["r" + i] = 1;
+  P.sel = firstBad(); say("おしい! 赤い枠を なおしてみよう", "ng"); draw();
+}
+function finish() {
+  var t = G.t, n = G.list.length, full = G.good === n; P = null;
+  if (full) cleared[t.id] = Math.max(cleared[t.id] || 0, G.hints ? 1 : 2);
+  $("fHead").textContent = full ? (G.hints ? "クリア! 🎉" : "👑 クリア! 👑") : "さいごまで できたね";
+  var more = (G.skip ? "スキップ " + G.skip + "問\n" : "") + (G.seen ? "答えを見た " + G.seen + "問\n" : "");
+  $("fText").innerHTML = R(t.id + " " + t.name + "\n" + n + "問中 " + G.good + "問 1回で せいかい\n" + more + (full ? (G.hints ? "ヒントなしで まんてんをとると 王かんが もらえるよ" : "ヒントなしで まんてん!") : "ぜんぶ 1回で せいかいすると クリアだよ"));
+  $("bAgain").innerHTML = "もういちど"; $("bBack").style.display = "";
+  if (G.mode === "train") { // しゅぎょうが終わったら、点数に関係なく もとの世界へ
+    trip[here.op].train = false; trip[here.op].again = true;
+    $("fHead").innerHTML = "しゅぎょう おわり!"; $("fText").innerHTML = R(t.name + "\n" + n + "問中 " + G.good + "問 1回で せいかい\n" + more + "もう一度 敵に いどもう!");
+    $("bAgain").innerHTML = R("もとの 世界へ もどる"); $("bBack").style.display = "none";
+  }
+  save(); show("finish");
+}
+$("msg").addEventListener("click", function () { if (asking()) { P.sel = "q"; draw(); } });
+$("bQuit").onclick = function () { clearTimeout(ink.timer); ink.cell = null; ink.s = []; var op = G.t.op, md = G.mode; P = null; G = null; if (md) enter(here); else rooms(op); };
+$("bAgain").onclick = function () { if (G.mode === "train") { G = null; enter(here); } else start(G.t); };
+$("bBack").onclick = function () { rooms(G.t.op); };
+$("bTop").onclick = menu; $("bList").onclick = menu; $("bMap").onclick = map;
+$("bSet").onclick = function () { $("sQ").value = set.q; $("sH").value = set.sec; $("sM").value = set.miss; $("sC").value = set.cls; $("sN").value = set.no; show("setting"); };
+function num(id, lo, hi, d) { var v = Math.round(Number($(id).value)); return v ? Math.max(lo, Math.min(hi, v)) : d; }
+$("bSave").onclick = function () { set = { q: num("sQ", 1, 20, 5), sec: num("sH", 5, 120, 20), miss: num("sM", 1, 5, 2), cls: num("sC", 1, 10, 3), no: num("sN", 1, 50, 35) }; put(K_SET, set); map(); };
+window.addEventListener("resize", function () { flush(); layout(); if ($("map").className.indexOf("active") > 0) drawMap(); else if ($("scene").className.indexOf("active") > 0) scene(view); });
+(function () { var d = obj(read(K_SET)), k; for (k in set) if (int(d[k], 120)) set[k] = int(d[k], 120); put(K_SET, set); })();
+login();
+// claude.ai の外(ファイルを直接開いたとき)では db は無い。その端末だけに記録する
+try { if (window.claude && window.claude.use) window.claude.use("db").then(function (d) { db = d; sync(); }, function () {}); } catch (e) { }
+})();
+</script>
+<script>
+// 電波がなくても開けるように、一式を端末にしまっておく(sw.js)。https のときだけ動く
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+  window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").then(function (r) { return r.update(); }).catch(function () {}); });
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); // 記録を消されにくくする
+}
+</script>
+</body>
+</html>
