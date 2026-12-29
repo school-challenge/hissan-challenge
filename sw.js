@@ -1,5 +1,5 @@
 // ひっさんのもり: 電波がなくても開けるようにする。版の番号は pwa.py が中身から自動で付ける
-var PRE = "hissan-", NAME = PRE + "772fdd1825";
+var PRE = "hissan-", NAME = PRE + "99f27b77e5";
 var FILES = ["./", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png"];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(NAME).then(function (c) {
